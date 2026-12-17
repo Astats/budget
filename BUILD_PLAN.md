@@ -1073,11 +1073,10 @@ repo and CI.
 > `⏸` blocked (with reason).
 
 ### Phase 0 — Foundation
-- ⏸ 0.1 Repository bootstrap — 2026-12-17 — git repo on `main`, root config, pnpm workspace
-  (`pnpm@12.29.0` pinned), ADR 0001; first commit made; `origin` = github.com/Astats/budget (not pushed
-  yet). Package root `com.astats.budget` confirmed by the owner. Recorded: Temurin JDK 25.0.5.1+2
-  (`JAVA_HOME`), Node v24.19.0, pnpm 12.10.1 (local), Git 2.55.0, Docker client 29.8.1. **Blocked on
-  🧑 HUMAN:** start Docker Desktop (daemon not running, server version not recorded).
+- [x] 0.1 Repository bootstrap — 2026-12-17 — git repo on `main` pushed to github.com/Astats/budget;
+  root config, pnpm workspace (`pnpm@12.29.0` pinned), ADR 0001. Package root `com.astats.budget`
+  confirmed by the owner. Versions: Temurin JDK 25.0.5.1+2 (`JAVA_HOME`), Node v24.19.0, pnpm 12.10.1
+  (local), Git 2.55.0, Docker 29.8.1 (client + server).
 - [ ] 0.2 Backend skeleton
 - [ ] 0.3 Frontend skeleton
 - [ ] 0.4 API contract and code generation
