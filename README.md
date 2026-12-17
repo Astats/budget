@@ -51,3 +51,17 @@ cloud-native Java, AWS, containers and Kubernetes** by building something real e
 
 - JDK 25 (Temurin or Corretto), Node.js 24 LTS, pnpm, Docker Desktop, Git
 - Later: AWS CLI v2, Terraform ≥ 1.10 (or OpenTofu), kubectl, Helm, kind
+
+## Backend (`backend/`)
+
+Needs JDK 25 (`JAVA_HOME`) and Docker running (integration tests and `bootTestRun` use Testcontainers).
+
+```powershell
+cd backend
+.\gradlew.bat check          # format, Error Prone/NullAway, SpotBugs, unit + integration tests, coverage
+.\gradlew.bat bootTestRun    # app on :8080, Actuator on :8081, Postgres in a container
+.\gradlew.bat spotlessApply  # fix formatting
+```
+
+Health: `http://localhost:8081/actuator/health/liveness`. Adding a dependency: see
+[ADR 0002](docs/adr/0002-backend-build-conventions.md#consequences).
