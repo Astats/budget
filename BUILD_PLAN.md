@@ -1085,7 +1085,14 @@ repo and CI.
   `bootTestRun` (start ≈ 8.3 s incl. container); NullAway and Error Prone scratch violations each fail
   the build. Deviations in ADR 0002 (`bootTestRun` for local runs; skeleton deny-all security, session
   cleanup and OTLP export off; cloudwatch2 registry deferred to Phase 6).
-- [ ] 0.3 Frontend skeleton
+- [x] 0.3 Frontend skeleton — 2026-12-17 — React 19.3.1, Vite 8.4.4, TypeScript 6.0.3, Tailwind 4.3.5
+  (+ shadcn 4.24.1 setup, radix-nova style), i18next 27.2.13 / react-i18next 18.0.3, ESLint 9.39.5 +
+  typescript-eslint 8.76.0 (strict-type-checked) + react-hooks 7.1.1 + jsx-a11y 6.10.2 + security
+  4.2.1, Prettier 3.10.3, Vitest 5.1.2 (projects `frontend-unit`, `tooling`), Testing Library, MSW
+  3.0.11, jsdom 31.3.0; pnpm 12.29.0. lint/typecheck/test (51 tests, `src/lib` 100 %)/build green;
+  `pnpm dev` serves the page and proxies `/api`, `/oauth2`, `/login`, `/logout` to :8080 (verified
+  against `bootTestRun`: 403 from Spring). Lint self-tests cover every §6.3 ban plus the `src/api`
+  network boundary. TS 6 / ESLint 9 held back: ADR 0003.
 - [ ] 0.4 API contract and code generation
 - [ ] 0.5 Local stack with Docker Compose
 - [ ] 0.6 CI pipeline
@@ -1152,6 +1159,8 @@ repo and CI.
   progressive path Compose → ECS → Kubernetes, same product scope as IWA-2.
 - 2026-12-17 — ADR 0002: Gradle platforms (no dependency-management plugin), JVM test suites,
   `bootTestRun` with Testcontainers for local runs, temporary skeleton settings.
+- 2026-12-17 — ADR 0003: TypeScript 6.0 and ESLint 9 held back (typescript-eslint and jsx-a11y peer
+  ranges); the dependency bot (Step 0.6) must ignore these majors.
 
 ### Open questions
 - (none yet)

@@ -130,8 +130,10 @@ accessible locator exists. Never CSS/XPath chains.
 
 ### 3.2 Frontend and E2E
 
-- Vitest projects: `frontend-unit` (jsdom) and, if needed, browser mode for chart rendering.
-- MSW: `onUnhandledRequest: 'error'`; handlers built from typed fixtures.
+- Vitest projects: `frontend-unit` (jsdom), `tooling` (Node: ESLint rule self-tests) and, if needed, browser
+  mode for chart rendering.
+- MSW: `onUnhandledFrame: 'error'` (MSW 3 name; MSW 2 called it `onUnhandledRequest`); handlers built from typed
+  fixtures.
 - Playwright projects: `chromium` (PR), `firefox`, `webkit`, `mobile-chrome` (nightly). Base URL
   `https://localhost:8443` (Compose), `ignoreHTTPSErrors` only for Caddy's local CA.
 - Global E2E fixtures (auto): fail the test on console errors, CSP violations (`securitypolicyviolation`
