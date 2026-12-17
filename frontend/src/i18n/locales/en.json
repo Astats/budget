@@ -1,0 +1,13 @@
+{
+  "app": {
+    "name": "Budget",
+    "hello": "Hello Budget",
+    "tagline": "Track income and expenses, on any device."
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  }
+}

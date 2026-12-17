@@ -115,3 +115,52 @@ formatting, nullness, bug patterns, module boundaries and coverage.
 - Create `com.astats.budget.category.internal.Foo` and use it from `account`. Run
   `./gradlew test --tests ModularityTest`. What does Modulith report, and how would you expose `Foo`
   legitimately?
+
+## Step 0.3 — Frontend skeleton (2026-12-17)
+
+**What was built:** a React 19 + TypeScript + Vite 8 SPA in `frontend/` with Tailwind 4 and the
+shadcn/ui setup, i18n, a theme switcher, strict ESLint security rules that test themselves, and Vitest
+with MSW. `pnpm dev` serves it on :5173 and proxies backend paths to Spring on :8080.
+
+**Concepts used**
+- Same-origin dev proxy (AD14) — `vite.config.ts` forwards `/api`, `/oauth2`, `/login`, `/logout` to
+  :8080. The browser only sees :5173, so the session cookie later stays first-party and CORS stays off.
+  Caddy (Step 0.5) and CloudFront (Phase 6) take over the same role.
+- Strict TypeScript — `noUncheckedIndexedAccess` makes `arr[i]` possibly `undefined`;
+  `exactOptionalPropertyTypes` distinguishes "missing" from "present but undefined".
+- Type-aware linting — `typescript-eslint` strict-type-checked reads the TypeScript types, so it can
+  report e.g. a condition that is always false (it found one in a test).
+- ESLint as a security control — `no-restricted-properties/globals/syntax` ban XSS sinks (`innerHTML`,
+  `dangerouslySetInnerHTML`), code injection (`eval`, `Function`), Web Storage (except
+  `src/lib/ui-prefs.ts`), and raw `fetch` outside `src/api` (architecture boundary, §3).
+- Lint self-tests — `tooling/lint-rules.test.ts` lints deliberate violations in `tooling/lint-fixtures/`
+  as if they lived at a given path and asserts the expected rule fires.
+- MSW — intercepts `fetch` in tests; `onUnhandledFrame: 'error'` fails any request without a handler.
+  `src/testing/msw/msw.test.ts` proves both directions.
+- Console guard — `src/testing/console.ts`: an unexpected `console.error`/`warn` fails the test, so
+  React warnings can't pile up unnoticed.
+- Theme without inline styles — `applyTheme` toggles a `dark` class on `<html>`; Tailwind's
+  `dark:` variant and CSS variables do the rest, which keeps `style-src 'self'` possible.
+
+**Decisions and trade-offs**
+- TypeScript 6.0 and ESLint 9 instead of the newest majors: [ADR 0003](adr/0003-frontend-toolchain-version-holds.md).
+- Vitest runs two projects: `frontend-unit` (jsdom + app setup) and `tooling` (plain Node).
+- The IWA-2 Button was not ported yet: it needs Radix `Slot`, and nothing uses it before Step 2.1.
+
+**Gotchas hit**
+- MSW 3 renamed `onUnhandledRequest` to `onUnhandledFrame` (it also covers WebSocket frames).
+- The lint self-test ran under jsdom's setup file and crashed on `document`; it now has its own Node
+  project.
+- pnpm wasn't on this shell's PATH after the environment refresh: it lives in `%APPDATA%\npm`.
+
+**Official docs**
+- [Vite — server.proxy](https://vite.dev/config/server-options.html#server-proxy)
+- [typescript-eslint — linting with type information](https://typescript-eslint.io/getting-started/typed-linting)
+- [MSW — Node integration](https://mswjs.io/docs/integrations/node)
+- [Vitest — test projects](https://vitest.dev/guide/projects)
+- [Tailwind CSS v4 — dark mode](https://tailwindcss.com/docs/dark-mode)
+
+**Explore further**
+- Remove `'no-restricted-globals'` from the base rules in `frontend/eslint.config.js` and run
+  `pnpm --filter frontend test`. Which self-tests fail, and which still pass because another rule also
+  catches the pattern?

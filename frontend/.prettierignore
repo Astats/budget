@@ -1,0 +1,5 @@
+dist/
+coverage/
+src/api/schema.d.ts
+# shadcn/ui components keep the generator's formatting so upstream diffs stay readable.
+src/components/ui/

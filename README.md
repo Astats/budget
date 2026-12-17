@@ -65,3 +65,19 @@ cd backend
 
 Health: `http://localhost:8081/actuator/health/liveness`. Adding a dependency: see
 [ADR 0002](docs/adr/0002-backend-build-conventions.md#consequences).
+
+## Frontend (`frontend/`)
+
+Needs Node 24 and pnpm (the version pinned in `package.json` is fetched automatically).
+
+```powershell
+pnpm install
+pnpm dev                                              # http://localhost:5173, proxies /api, /oauth2, /login, /logout to :8080
+pnpm --filter frontend lint                           # ESLint, incl. the security bans
+pnpm --filter frontend typecheck
+pnpm --filter frontend test                           # Vitest: unit, component, MSW, lint self-tests
+pnpm --filter frontend build
+pnpm --filter frontend format                         # Prettier
+```
+
+Run the backend (`.\gradlew.bat bootTestRun` in `backend/`) alongside `pnpm dev` for API calls.
