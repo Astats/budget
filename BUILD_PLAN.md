@@ -1074,10 +1074,10 @@ repo and CI.
 
 ### Phase 0 — Foundation
 - ⏸ 0.1 Repository bootstrap — 2026-12-17 — git repo on `main`, root config, pnpm workspace
-  (`pnpm@12.29.0` pinned), ADR 0001; first commit made, no remote yet. **Blocked on 🧑 HUMAN:** install
-  JDK 25 (found only 17/21/22), start Docker Desktop, create the GitHub repo + `origin`, confirm package
-  root `com.astats.budget`. Recorded so far: Node v24.19.0, pnpm 12.10.1 (local), Git 2.55.0, Docker
-  client 29.8.1.
+  (`pnpm@12.29.0` pinned), ADR 0001; first commit made; `origin` = github.com/Astats/budget (not pushed
+  yet). Package root `com.astats.budget` confirmed by the owner. Recorded: Temurin JDK 25.0.5.1+2
+  (`JAVA_HOME`), Node v24.19.0, pnpm 12.10.1 (local), Git 2.55.0, Docker client 29.8.1. **Blocked on
+  🧑 HUMAN:** start Docker Desktop (daemon not running, server version not recorded).
 - [ ] 0.2 Backend skeleton
 - [ ] 0.3 Frontend skeleton
 - [ ] 0.4 API contract and code generation
