@@ -1,0 +1,15 @@
+# Normalise every text file to LF in the repo and in the working tree, on every OS.
+* text=auto eol=lf
+
+# Windows scripts need CRLF (gradlew.bat).
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# The Unix Gradle wrapper script must stay LF (it runs in Linux containers and CI).
+gradlew text eol=lf
+
+# Binaries
+*.jar binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
