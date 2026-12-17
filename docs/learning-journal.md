@@ -59,3 +59,59 @@
 **Explore further**
 - Make a file with CRLF line endings, `git add` it, then run `git ls-files --eol` on it. What do the
   `i/` and `w/` columns show, and why does that matter for a shell script copied into a Linux image?
+
+## Step 0.2 — Backend skeleton (2026-12-17)
+
+**What was built:** a Spring Boot 4.2 / Java 25 app in `backend/` that starts against a Testcontainers
+Postgres, exposes health and metrics on a private port, denies everything else, and whose build checks
+formatting, nullness, bug patterns, module boundaries and coverage.
+
+**Concepts used**
+- Version catalog — every version in `backend/gradle/libs.versions.toml`; the build refers to
+  `libs.spring.boot.starter.webmvc`. Spring's BOM pins most versions, so the catalog stays short.
+- Dependency locking + verification — `gradle.lockfile` pins every resolved version;
+  `gradle/verification-metadata.xml` pins every jar's SHA-256. A changed or tampered artifact fails the
+  build (supply-chain defence, OWASP A03).
+- JVM Test Suite plugin — `src/test` (unit: no Spring, no Docker) and `src/integrationTest` (Spring +
+  Testcontainers) with their own dependencies; `check` runs both (`build.gradle.kts`, `testing { }`).
+- Error Prone + NullAway in JSpecify mode — compiler plugins. `@NullMarked` packages make every type
+  non-null unless marked `@Nullable`; dereferencing a nullable is a compile error. `-Werror` makes every
+  Error Prone warning fail too.
+- Spring Modulith — `ModularityTest` calls `ApplicationModules.verify()`: each top-level package
+  (`account`, `shared`, …) is a module, and deeper packages are private to it.
+- Management port — Actuator on `8081` (`application.yaml`), never routed by any proxy; the probes
+  `/actuator/health/liveness` and `/readiness` are what Docker/ECS/Kubernetes will call.
+- Two security filter chains (`account/security/SecurityConfig.java`) — the first matches Actuator
+  endpoints and permits them; the second matches everything else and denies it. Fail closed.
+- Testcontainers `@ServiceConnection` — the container bean publishes its JDBC URL/credentials to Spring;
+  `./gradlew bootTestRun` uses it to run the app with no setup but Docker.
+- Spring Boot 4 modularisation — starters are finer-grained (`-webmvc`, `-flyway`, `-security-oauth2-client`)
+  and test support moved into matching `-test` modules (`@AutoConfigureMetrics` lives in
+  `spring-boot-micrometer-metrics-test`).
+
+**Decisions and trade-offs**
+- Gradle platforms instead of the dependency-management plugin, `bootTestRun` for local runs, and the
+  temporary skeleton settings: [ADR 0002](adr/0002-backend-build-conventions.md).
+
+**Gotchas hit**
+- Denied requests returned 500: Spring Security saves a denied request in the HTTP session (to replay it
+  after login), and Spring Session JDBC tried to write it to a table that doesn't exist yet. Fixed by
+  making the skeleton chains stateless with no request cache.
+- `/actuator/prometheus` was 403 in the test: Spring Boot switches metrics exporters off in tests, so the
+  endpoint didn't exist and the request fell through to deny-all. `@AutoConfigureMetrics` opts in.
+- The OpenTelemetry starter pushes OTLP metrics to `localhost:4318` every minute by default — switched
+  off until a collector exists (Step 4.1).
+- `getting`/`registering` Kotlin DSL delegates are deprecated since Gradle 9.6; use
+  `named<T>("…")` / `register<T>("…")`.
+
+**Official docs**
+- [Spring Boot reference — Actuator endpoints and Kubernetes probes](https://docs.spring.io/spring-boot/reference/actuator/endpoints.html)
+- [Spring Modulith — verifying application module structure](https://docs.spring.io/spring-modulith/reference/verification.html)
+- [NullAway — JSpecify support](https://github.com/uber/NullAway/wiki/JSpecify-Support)
+- [Gradle — JVM Test Suite plugin](https://docs.gradle.org/current/userguide/jvm_test_suite_plugin.html)
+- [Gradle — dependency verification](https://docs.gradle.org/current/userguide/dependency_verification.html)
+
+**Explore further**
+- Create `com.astats.budget.category.internal.Foo` and use it from `account`. Run
+  `./gradlew test --tests ModularityTest`. What does Modulith report, and how would you expose `Foo`
+  legitimately?

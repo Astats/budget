@@ -1077,7 +1077,14 @@ repo and CI.
   root config, pnpm workspace (`pnpm@12.29.0` pinned), ADR 0001. Package root `com.astats.budget`
   confirmed by the owner. Versions: Temurin JDK 25.0.5.1+2 (`JAVA_HOME`), Node v24.19.0, pnpm 12.10.1
   (local), Git 2.55.0, Docker 29.8.1 (client + server).
-- [ ] 0.2 Backend skeleton
+- [x] 0.2 Backend skeleton — 2026-12-17 — Gradle 9.9.4, Spring Boot 4.2.0 (Framework 7.1.0, Security
+  7.2.0, Hibernate 7.4.15, Jackson 3.1.8, Tomcat 11.0.27, Flyway 12.11.0), Spring Modulith 2.2.0, JUnit
+  6.1.3, Testcontainers 2.0.5 (postgres:18 by digest), Error Prone 2.54.0 + NullAway 0.14.4 (JSpecify
+  mode), Spotless 8.12.0 / palantir-java-format 2.103.0, SpotBugs 4.10.5 + FindSecBugs 1.14.0, JaCoCo
+  0.8.16. `gradlew check` green (incl. `gradlew.bat`); liveness/readiness `UP` on :8081 via
+  `bootTestRun` (start ≈ 8.3 s incl. container); NullAway and Error Prone scratch violations each fail
+  the build. Deviations in ADR 0002 (`bootTestRun` for local runs; skeleton deny-all security, session
+  cleanup and OTLP export off; cloudwatch2 registry deferred to Phase 6).
 - [ ] 0.3 Frontend skeleton
 - [ ] 0.4 API contract and code generation
 - [ ] 0.5 Local stack with Docker Compose
@@ -1143,6 +1150,8 @@ repo and CI.
 ### Notes / decisions log
 - 2026-12-17 — Plan created from IWA-2 "Option B" (server-centric rebuild). Owner choices: AWS, Spring Boot,
   progressive path Compose → ECS → Kubernetes, same product scope as IWA-2.
+- 2026-12-17 — ADR 0002: Gradle platforms (no dependency-management plugin), JVM test suites,
+  `bootTestRun` with Testcontainers for local runs, temporary skeleton settings.
 
 ### Open questions
 - (none yet)
