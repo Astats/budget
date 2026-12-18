@@ -1,0 +1,76 @@
+package com.astats.budget.contract;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.atlassian.oai.validator.OpenApiInteractionValidator;
+import com.atlassian.oai.validator.model.Request;
+import com.atlassian.oai.validator.model.SimpleRequest;
+import com.atlassian.oai.validator.model.SimpleResponse;
+import com.atlassian.oai.validator.report.ValidationReport;
+import java.nio.file.Path;
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.web.util.UriComponentsBuilder;
+
+/**
+ * Validates real HTTP exchanges against api/openapi.yaml (TEST_PLAN §3.1): an undocumented status
+ * code, header, property or type fails the test, so implementation and contract can't drift apart.
+ */
+public final class ContractValidator {
+
+    /** Relative to the backend project directory, which Gradle uses as the test working directory. */
+    static final Path SPEC =
+            Path.of("..", "api", "openapi.yaml").toAbsolutePath().normalize();
+
+    private static final OpenApiInteractionValidator VALIDATOR = OpenApiInteractionValidator.createForSpecificationUrl(
+                    SPEC.toUri().toString())
+            .build();
+
+    private ContractValidator() {}
+
+    /** Asserts that request and response of the exchange both match the contract. */
+    public static void assertMatchesContract(EntityExchangeResult<?> exchange) {
+        ValidationReport report = validate(exchange);
+        assertThat(report.getMessages())
+                .as("contract violations for %s %s", exchange.getMethod(), exchange.getUrl())
+                .isEmpty();
+    }
+
+    static ValidationReport validate(EntityExchangeResult<?> exchange) {
+        return VALIDATOR.validate(toRequest(exchange), toResponse(exchange));
+    }
+
+    static ValidationReport validate(Request request, SimpleResponse response) {
+        return VALIDATOR.validate(request, response);
+    }
+
+    private static Request toRequest(EntityExchangeResult<?> exchange) {
+        var builder = new SimpleRequest.Builder(
+                exchange.getMethod().name(), exchange.getUrl().getRawPath());
+        UriComponentsBuilder.fromUri(exchange.getUrl()).build().getQueryParams().forEach(builder::withQueryParam);
+        copyHeaders(exchange.getRequestHeaders(), builder::withHeader);
+        byte[] body = exchange.getRequestBodyContent();
+        if (body != null && body.length > 0) {
+            builder.withBody(body);
+        }
+        return builder.build();
+    }
+
+    private static SimpleResponse toResponse(EntityExchangeResult<?> exchange) {
+        var builder = SimpleResponse.Builder.status(exchange.getStatus().value());
+        copyHeaders(exchange.getResponseHeaders(), builder::withHeader);
+        byte[] body = exchange.getResponseBodyContent();
+        if (body != null && body.length > 0) {
+            builder.withBody(body);
+        }
+        return builder.build();
+    }
+
+    private interface HeaderSink {
+        void add(String name, java.util.List<String> values);
+    }
+
+    private static void copyHeaders(HttpHeaders headers, HeaderSink sink) {
+        headers.forEach(sink::add);
+    }
+}

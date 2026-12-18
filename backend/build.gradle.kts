@@ -1,4 +1,5 @@
 import net.ltgt.gradle.errorprone.errorprone
+import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 import org.springframework.boot.gradle.tasks.run.BootRun
 
 plugins {
@@ -8,6 +9,7 @@ plugins {
     alias(libs.plugins.spotless)
     alias(libs.plugins.errorprone)
     alias(libs.plugins.spotbugs)
+    alias(libs.plugins.openapi.generator)
 }
 
 group = "com.astats"
@@ -86,7 +88,8 @@ testing {
                 implementation(libs.spring.boot.starter.data.jpa.test)
                 implementation(libs.spring.boot.micrometer.metrics.test)
                 implementation(libs.spring.boot.testcontainers)
-                implementation(libs.testcontainers.junit.jupiter)
+                implementation(libs.spring.modulith.starter.test)
+                implementation(libs.openapi.request.validator.core)
                 implementation(libs.testcontainers.postgresql)
                 implementation(libs.spring.modulith.starter.test)
             }
@@ -109,7 +112,64 @@ tasks.named<BootRun>("bootTestRun") {
     classpath = sourceSets["integrationTest"].runtimeClasspath
 }
 
-springBoot { buildInfo() }
+// ---------------------------------------------------------------------------------------------
+// Contract first (AD4): API interfaces + DTOs are generated from api/openapi.yaml into
+// build/generated/openapi (never committed, never edited) and compiled with the main source set.
+// Generated code lives in com.astats.api, outside the Modulith application package.
+// ---------------------------------------------------------------------------------------------
+val openApiSpec = layout.projectDirectory.file("../api/openapi.yaml")
+val openApiOutput = layout.buildDirectory.dir("generated/openapi")
+
+tasks.named<GenerateTask>("openApiGenerate") {
+    generatorName = "spring"
+    // A file: URI, not a path: the generator mis-parses paths that contain spaces ("AI projekts").
+    remoteInputSpec = openApiSpec.asFile.toURI().toString()
+    // ...and declare the file as an input, so editing the contract re-runs generation.
+    inputs.file(openApiSpec).withPropertyName("openApiSpec").withPathSensitivity(PathSensitivity.NONE)
+    outputDir = openApiOutput
+    apiPackage = "com.astats.api"
+    modelPackage = "com.astats.api.model"
+    generateApiTests = false
+    generateModelTests = false
+    generateApiDocumentation = false
+    generateModelDocumentation = false
+    cleanupOutput = true
+    configOptions =
+        mapOf(
+            "interfaceOnly" to "true",
+            "useSpringBoot4" to "true",
+            "useJackson3" to "true",
+            "useTags" to "true",
+            "skipDefaultInterface" to "true",
+            "useBeanValidation" to "true",
+            "openApiNullable" to "false",
+            // JSpecify @Nullable/@NullMarked (as Spring 7) instead of the deprecated org.springframework.lang.
+            // Not on the generator docs page yet; found in its JavaSpring templates.
+            "useJspecify" to "true",
+            "documentationProvider" to "none",
+            "annotationLibrary" to "none",
+            // Fluent setters only: renaming a property in the contract must break the build.
+            "generatedConstructorWithRequiredArgs" to "false",
+            "sourceFolder" to "src/main/java",
+            "configPackage" to "com.astats.api.config",
+            // Reproducible output: no timestamp in @Generated.
+            "hideGenerationTimestamp" to "true",
+        )
+}
+
+sourceSets.main { java.srcDir(openApiOutput.map { it.dir("src/main/java") }) }
+tasks.compileJava { dependsOn(tasks.named("openApiGenerate")) }
+
+// The contract's info.version is reported as `apiVersion` by GET /api/v1/info (via build-info).
+val apiVersion =
+    providers.fileContents(openApiSpec).asText.map { spec ->
+        Regex("""(?m)^info:\s*\n(?:\s+.*\n)*?\s+version:\s*['"]?([^'"\s]+)""").find(spec)?.groupValues?.get(1)
+            ?: error("info.version not found in api/openapi.yaml")
+    }
+
+springBoot {
+    buildInfo { properties { additional.put("apiVersion", apiVersion) } }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Compiler: all lint warnings are errors; Error Prone + NullAway (JSpecify mode) on main code.
@@ -171,8 +231,8 @@ val coverageExecutionData =
         layout.buildDirectory.file("jacoco/test.exec"),
         layout.buildDirectory.file("jacoco/integrationTest.exec"),
     )
-// Generated API code, and the main() entry point (tests start the context directly, never main()).
-val coverageExcludes = listOf("**/build/generated/**", "com/astats/budget/api/**", "com/astats/budget/BudgetApplication.class")
+// Generated API code (com.astats.api), and the main() entry point (tests start the context directly, never main()).
+val coverageExcludes = listOf("com/astats/api/**", "com/astats/budget/BudgetApplication.class")
 
 tasks.jacocoTestReport {
     dependsOn(tasks.test, tasks.named("integrationTest"))

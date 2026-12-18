@@ -55,3 +55,6 @@ bin/
 out/
 .DS_Store
 Thumbs.db
+
+# --- Generated from api/openapi.yaml at build time (never committed) ---
+frontend/src/api/schema.d.ts

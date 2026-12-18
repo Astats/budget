@@ -1,0 +1,236 @@
+# The REST API contract: the single source of truth (BUILD_PLAN AD4). Change this file first, then
+# regenerate (backend: Gradle `openApiGenerate`, frontend: `pnpm --filter frontend codegen`), then
+# implement. Conventions: docs/architecture.md §4.
+openapi: 3.1.1
+
+info:
+  title: Budget Cloud API
+  version: 1.0.0
+  description: |
+    REST API of Budget Cloud. The SPA and the API share one origin (AD14), so there is no CORS.
+
+    **Authentication.** Sign-in is a server-side OIDC flow (`/oauth2/authorization/{registrationId}`);
+    the browser then holds only the `__Host-SESSION` cookie. Unauthenticated API calls get `401`
+    problem+json, never a redirect.
+
+    **CSRF.** Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) must also send the value of the
+    `XSRF-TOKEN` cookie in the `X-XSRF-TOKEN` header (scheme `csrf`); otherwise `403`.
+
+    **Errors.** RFC 9457 problem details (`application/problem+json`, schema `Problem`) with a stable
+    `code` the client translates.
+
+servers:
+  - url: /
+    description: Same origin as the SPA
+
+tags:
+  - name: meta
+    description: Information about the API itself.
+
+# Default for every operation: a signed-in session. Public operations override with `security: []`;
+# unsafe operations list `session` and `csrf` together.
+security:
+  - session: []
+
+paths:
+  /api/v1/info:
+    get:
+      tags: [meta]
+      operationId: getInfo
+      summary: API and build version
+      description: Public. Lets clients and monitors check which API and build they talk to.
+      security: []
+      responses:
+        '200':
+          description: Versions of the API contract and of the running build.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Info'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-SESSION
+      description: >-
+        Server-side session created by the OIDC sign-in. `Secure`, `HttpOnly`, `SameSite=Lax`; idle
+        timeout 30 min, absolute 12 h.
+    csrf:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: >-
+        Value of the `XSRF-TOKEN` cookie, required on unsafe methods together with `session`.
+
+  parameters:
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: >-
+        The `ETag` of the version being changed. Missing → `428`; stale → `412`.
+      schema:
+        type: string
+        pattern: '^"[0-9]+"$'
+        examples: ['"3"']
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Client-chosen UUID. A retry with the same key within 24 h returns the original result instead
+        of creating a duplicate.
+      schema:
+        type: string
+        format: uuid
+
+  headers:
+    ETag:
+      description: Version of the returned resource, for `If-Match` on the next change.
+      schema:
+        type: string
+        pattern: '^"[0-9]+"$'
+    RetryAfter:
+      description: Seconds until the client may retry.
+      schema:
+        type: integer
+        minimum: 1
+    XRequestId:
+      description: Id of this request in the server logs; also in `Problem.requestId`.
+      schema:
+        type: string
+        maxLength: 64
+
+  responses:
+    TooManyRequests:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Info:
+      type: object
+      additionalProperties: false
+      required: [apiVersion, buildVersion]
+      properties:
+        apiVersion:
+          type: string
+          description: Version of this contract (`info.version`).
+          examples: ['1.0.0']
+        buildVersion:
+          type: string
+          description: Version of the running backend build.
+          examples: ['0.0.1-SNAPSHOT']
+
+    Problem:
+      type: object
+      description: RFC 9457 problem details with the extensions `code`, `requestId` and `errors`.
+      additionalProperties: false
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: '`urn:budget:problem:<code>`'
+          examples: ['urn:budget:problem:validation-failed']
+        title:
+          type: string
+          description: Short English summary; clients show a translation of `code` instead.
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+          description: Stable, translatable error code.
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+          examples: ['validation-failed']
+        requestId:
+          type: string
+          maxLength: 64
+        errors:
+          type: array
+          description: Field validation errors (only with `code` = `validation-failed`).
+          items:
+            $ref: '#/components/schemas/FieldError'
+
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, code]
+      properties:
+        field:
+          type: string
+          description: JSON path of the invalid property, e.g. `amountMinor` or `items[2].date`.
+        code:
+          type: string
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+          examples: ['too-large']
+
+    PageMeta:
+      type: object
+      description: Paging fields; every page schema has these plus `items`.
+      additionalProperties: false
+      required: [page, size, totalItems]
+      properties:
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 0-based page index.
+        size:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 500
+        totalItems:
+          type: integer
+          format: int64
+          minimum: 0
+
+    Kind:
+      type: string
+      enum: [income, expense]
+
+    CurrencyCode:
+      type: string
+      description: ISO 4217 code.
+      pattern: '^[A-Z]{3}$'
+      examples: ['EUR']
+
+    LocalDate:
+      type: string
+      format: date
+      description: Calendar date `YYYY-MM-DD` (no time zone).
+      examples: ['2026-12-17']
+
+    AmountMinor:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 10000000000000
+      description: >-
+        Amount in the currency's minor units (cents for EUR), always positive; `Kind` gives the sign.
+      examples: [1250]
+
+    MoneyTotal:
+      type: string
+      pattern: '^-?[0-9]+$'
+      description: >-
+        Sum in minor units as a decimal string: sums can exceed 2^53, which a JSON number can't hold
+        exactly in JavaScript.
+      examples: ['-123456']

@@ -1,0 +1,27 @@
+# Redocly CLI lint config for api/openapi.yaml (BUILD_PLAN AD4, Step 0.4).
+extends:
+  - recommended
+
+rules:
+  # Project rules: every operation is identifiable, grouped, documents its client errors as
+  # problem+json, and states its security (or `security: []` when public).
+  operation-operationId: error
+  operation-operationId-unique: error
+  operation-tag-defined: error
+  operation-4xx-response: error
+  operation-4xx-problem-details-rfc7807: error
+  security-defined: error
+  rule/operation-has-tags:
+    subject:
+      type: Operation
+      property: tags
+    assertions:
+      defined: true
+      nonEmpty: true
+    message: Every operation needs at least one tag.
+  # Private project: no public licence to declare.
+  info-license: off
+  info-license-strict: off
+  # The shared schemas, headers and parameters are defined up front (docs/architecture.md §4.2) and
+  # used from Phase 1. Turn this back on in Step 1.7, when every component has a user.
+  no-unused-components: off
