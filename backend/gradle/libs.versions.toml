@@ -45,6 +45,7 @@ spring-boot-starter-data-jpa-test = { module = "org.springframework.boot:spring-
 spring-boot-micrometer-metrics-test = { module = "org.springframework.boot:spring-boot-micrometer-metrics-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+openapi-request-validator-core = { module = "com.atlassian.oai:openapi-request-validator-core", version = "3.0.0" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 
 # Build tools (resolved by their Gradle plugins)
@@ -57,3 +58,4 @@ spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
 spotless = { id = "com.diffplug.spotless", version = "8.12.0" }
 errorprone = { id = "net.ltgt.errorprone", version = "5.2.0" }
 spotbugs = { id = "com.github.spotbugs", version = "6.5.15" }
+openapi-generator = { id = "org.openapi.generator", version = "7.28.0" }

@@ -81,3 +81,18 @@ pnpm --filter frontend format                         # Prettier
 ```
 
 Run the backend (`.\gradlew.bat bootTestRun` in `backend/`) alongside `pnpm dev` for API calls.
+
+## API contract (`api/`) and the full check
+
+`api/openapi.yaml` is the source of truth for the REST API: change it first, then the code
+(see [docs/architecture.md §4](docs/architecture.md#4-rest-api)). Backend interfaces/DTOs and frontend
+types are generated from it on every build and never committed.
+
+```powershell
+pnpm lint:api        # Redocly lint of the contract
+pnpm codegen:drift   # regenerate everything; fails if the working tree changes
+pnpm check           # the always-green gate: api, backend (gradlew check), frontend (lint, typecheck, test, build)
+pnpm check frontend  # only some groups: api, backend, frontend
+```
+
+`pnpm check` needs Docker running (backend integration tests use Testcontainers).

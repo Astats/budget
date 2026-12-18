@@ -1093,7 +1093,15 @@ repo and CI.
   `pnpm dev` serves the page and proxies `/api`, `/oauth2`, `/login`, `/logout` to :8080 (verified
   against `bootTestRun`: 403 from Spring). Lint self-tests cover every §6.3 ban plus the `src/api`
   network boundary. TS 6 / ESLint 9 held back: ADR 0003.
-- [ ] 0.4 API contract and code generation
+- [x] 0.4 API contract and code generation — 2026-12-18 — OpenAPI 3.1.1 contract (shared components +
+  `GET /api/v1/info`), Redocly CLI 2.95.1 with project rules; openapi-generator 7.28.0 (spring,
+  interfaceOnly, `useSpringBoot4`, `useJackson3`, `useJspecify`) into `com.astats.api`;
+  openapi-typescript 7.13.0 + openapi-fetch 0.17.0 (client with CSRF header, `ApiError`, 401 →
+  sign-in); contract validation with `com.atlassian.oai:openapi-request-validator-core` 3.0.0 (+ two
+  negative tests). `pnpm check` green (api 3.5 s, backend 26 s, frontend 16 s); `/api/v1/info` → 200
+  through the Vite proxy; renaming a contract property breaks `javac` and `tsc`; drift check proven
+  both ways. Fixed a Step 0.2 bug: an unsafe request created a JDBC session for the CSRF token (500) →
+  SPA CSRF mode now (403). ADR 0004.
 - [ ] 0.5 Local stack with Docker Compose
 - [ ] 0.6 CI pipeline
 
@@ -1161,6 +1169,9 @@ repo and CI.
   `bootTestRun` with Testcontainers for local runs, temporary skeleton settings.
 - 2026-12-17 — ADR 0003: TypeScript 6.0 and ESLint 9 held back (typescript-eslint and jsx-a11y peer
   ranges); the dependency bot (Step 0.6) must ignore these majors.
+- 2026-12-18 — ADR 0004: generated Java code in `com.astats.api` (outside Modulith), `useJspecify`,
+  fluent DTO setters, spec passed as a file URI, the renamed Atlassian validator; contract validation
+  becomes automatic for every integration-test exchange in Step 1.4.
 
 ### Open questions
 - (none yet)

@@ -164,3 +164,58 @@ with MSW. `pnpm dev` serves it on :5173 and proxies backend paths to Spring on :
 - Remove `'no-restricted-globals'` from the base rules in `frontend/eslint.config.js` and run
   `pnpm --filter frontend test`. Which self-tests fail, and which still pass because another rule also
   catches the pattern?
+
+## Step 0.4 — API contract and code generation (2026-12-18)
+
+**What was built:** `api/openapi.yaml` (OpenAPI 3.1) with the shared schemas and `GET /api/v1/info`;
+Redocly lint with project rules; Java interfaces + DTOs and TypeScript types generated from it at
+build time; `InfoController`; a typed `openapi-fetch` client; a contract validation test; and the
+root `pnpm check` with a codegen drift check.
+
+**Concepts used**
+- Contract first — the YAML is written first; `openApiGenerate` (Gradle) and `pnpm codegen` derive
+  code from it; the compilers prove the implementation matches. Renaming `buildVersion` in the spec
+  breaks `javac` (`InfoController`) and `tsc` (the typed MSW fixture) at once.
+- OpenAPI 3.1 = full JSON Schema 2020-12 (`examples` arrays, `type: [string, 'null']`).
+- Security schemes — `session` (cookie) is the global default; a public operation says
+  `security: []`; unsafe operations will list `session` and `csrf` together.
+- RFC 9457 problem details — one error shape (`Problem`) with a stable `code` the frontend turns into
+  a typed `ApiError` (`frontend/src/api/errors.ts`).
+- openapi-fetch middleware — `frontend/src/api/client.ts`: adds `X-XSRF-TOKEN` from the `XSRF-TOKEN`
+  cookie on unsafe methods (Spring's SPA CSRF pattern), throws `ApiError` for non-2xx, starts sign-in
+  on 401.
+- Contract validation — `ContractValidator` replays the real HTTP exchange against the spec; two
+  negative tests (an extra property, an undocumented 500) prove it is not a no-op.
+- Drift check — `scripts/codegen-drift.mjs` regenerates everything and fails if git sees a change.
+
+**Decisions and trade-offs**
+- Generated code in `com.astats.api`, `useJspecify`, fluent setters, `remoteInputSpec`, the renamed
+  Atlassian validator: [ADR 0004](adr/0004-contract-tooling.md).
+- `apiVersion` is read from the contract's `info.version` by the Gradle build into `build-info` — one
+  source of truth.
+
+**Gotchas hit**
+- The generator's default `@Nullable` (Spring's own) is deprecated in Spring 7 → `-Werror` failed;
+  the undocumented `useJspecify` option fixed it.
+- Paths with a space ("AI projekts") break the generator's spec parsing → a `file:` URI.
+- Windows here sets `NoDefaultCurrentDirectoryInExePath=1`, so `cmd` won't run `gradlew.bat` from the
+  current folder: the Node scripts use the absolute, quoted path.
+- SpotBugs `CT_CONSTRUCTOR_THROW`: a constructor that can throw. The controller can't be `final`
+  (the generated interface's `@Validated` makes Spring subclass it), so the checks moved out of the
+  constructor.
+- MSW handlers typed with `satisfies` turn contract changes into test compile errors.
+- A Step 0.2 bug surfaced only with a POST: Spring Security kept the CSRF token in the HTTP session,
+  so Spring Session JDBC tried to write a table that does not exist yet (500). The SPA CSRF mode
+  (`csrf.spa()`, cookie → header) needs no session and is the design §6.2 asks for anyway; a
+  regression test pins it (403, no session cookie).
+
+**Official docs**
+- [OpenAPI 3.1 specification](https://spec.openapis.org/oas/v3.1.1.html)
+- [RFC 9457 — Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457)
+- [Spring Security — CSRF for single-page applications](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html#csrf-integration-javascript-spa)
+- [OpenAPI Generator — spring](https://openapi-generator.tech/docs/generators/spring)
+- [openapi-fetch](https://openapi-ts.dev/openapi-fetch/)
+
+**Explore further**
+- Add `format: email` to a new optional `contact` property of `Info` in the contract only. Which
+  builds and tests fail, which pass, and why does the contract test still pass?

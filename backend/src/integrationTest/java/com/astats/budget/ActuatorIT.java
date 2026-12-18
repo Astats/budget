@@ -1,11 +1,14 @@
 package com.astats.budget;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
@@ -73,6 +76,18 @@ class ActuatorIT {
                 .exchange()
                 .expectStatus()
                 .is4xxClientError();
+    }
+
+    @Test
+    void unsafeRequestWithoutCsrfTokenIsForbiddenAndCreatesNoSession() {
+        client(serverPort)
+                .post()
+                .uri("/api/v1/info")
+                .exchange()
+                .expectStatus()
+                .isForbidden()
+                .expectHeader()
+                .value(HttpHeaders.SET_COOKIE, cookie -> assertThat(cookie).doesNotContain("SESSION"));
     }
 
     private static RestTestClient client(int port) {

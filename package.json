@@ -8,7 +8,14 @@
     "pnpm": ">=12"
   },
   "scripts": {
+    "check": "node scripts/check.mjs",
+    "codegen:drift": "node scripts/codegen-drift.mjs",
+    "lint:api": "redocly lint api/openapi.yaml --config api/redocly.yaml",
     "dev": "pnpm --filter frontend dev",
+    "test:backend": "node scripts/gradlew.mjs test integrationTest",
     "test:frontend": "pnpm --filter frontend test"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.95.1"
   }
 }
