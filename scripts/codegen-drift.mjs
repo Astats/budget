@@ -26,9 +26,7 @@ for (const [name, command, args, cwd] of steps) {
 
 const after = status();
 if (after !== before) {
-  const changed = after
-    .split('\n')
-    .filter((line) => line && !before.split('\n').includes(line));
+  const changed = after.split('\n').filter((line) => line && !before.split('\n').includes(line));
   console.error('\n✖ Codegen drift: regenerating from api/openapi.yaml changed these files:');
   for (const line of changed) console.error(`  ${line}`);
   console.error('Commit the regenerated files, or git-ignore them if they are build output.');

@@ -182,14 +182,18 @@ https://localhost:8443 ─▶ caddy (SPA files, headers, CSP)
                            ├─ /api, /oauth2, /login, /logout ─▶ app:8080 (profile local)
                            └─ (management port 8081 not proxied)
 app ─▶ postgres:5432 (budget_app)      migrate (one-shot, budget_owner) ─▶ postgres
-app ─▶ keycloak:8080 (realm budget)    browser ─▶ http://localhost:8180 (Keycloak sign-in pages)
+app ─▶ keycloak.localhost:8180 (realm budget, network alias)
+browser ─▶ http://keycloak.localhost:8180 (Keycloak sign-in pages, same issuer URL)
 optional profile "observability": otel-collector, jaeger, prometheus, grafana
 ```
 
-**Known gotcha — issuer mismatch:** the browser and the backend must see Keycloak under the **same issuer
-URL**, or ID-token validation fails (`iss` differs). Fix it once in Step 0.5, e.g. by fixing Keycloak's
-hostname (`KC_HOSTNAME`) to the browser-facing URL and letting the `app` container resolve that host to
-Keycloak (Compose network alias / `extra_hosts`), and record the choice in the README.
+**Issuer mismatch (solved in Step 0.5):** the browser and the backend must see Keycloak under the **same
+issuer URL**, or ID-token validation fails (`iss` differs). Keycloak's hostname is fixed to
+`http://keycloak.localhost:8180` (`KC_HOSTNAME`) and it listens on 8180 inside the network too.
+Browsers resolve every `*.localhost` name to the loopback address, which reaches the published port;
+inside the Compose network the alias `keycloak.localhost` points at the Keycloak container. So
+`OIDC_ISSUER_URI` is the same string for both. `pnpm stack:smoke` checks it from both sides. See
+ADR 0005.
 
 During frontend development, `pnpm dev` (Vite 5173) proxies the same paths to `bootRun` on 8080.
 
@@ -246,7 +250,7 @@ separate AWS account.
 | `DB_USERNAME` | `budget_app` | |
 | `DB_PASSWORD` | (local only) | AWS uses IAM auth; `migrate` uses the RDS master secret |
 | `OIDC_REGISTRATION_ID` | `keycloak` / `cognito` | Part of callback URLs |
-| `OIDC_ISSUER_URI` | `http://keycloak:8080/realms/budget` / `https://cognito-idp.<region>.amazonaws.com/<poolId>` | |
+| `OIDC_ISSUER_URI` | `http://keycloak.localhost:8180/realms/budget` / `https://cognito-idp.<region>.amazonaws.com/<poolId>` | |
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | | Secret from Secrets Manager / External Secrets |
 | `OIDC_LOGOUT_STYLE` | `oidc` / `cognito` | Which logout URL builder to use |
 | `PUBLIC_BASE_URL` | `https://localhost:8443` / `https://budget.example.com` | Used for redirect and logout URLs |

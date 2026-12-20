@@ -1,5 +1,6 @@
 package com.astats.budget.account.security;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +18,9 @@ import org.springframework.security.web.SecurityFilterChain;
  * means a forgotten rule fails closed.
  */
 @Configuration(proxyBeanMethods = false)
+// The `migrate` profile runs without a web server: there is nothing to secure, and HttpSecurity
+// does not exist there.
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class SecurityConfig {
 
     @Bean

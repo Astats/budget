@@ -13,7 +13,12 @@
     "lint:api": "redocly lint api/openapi.yaml --config api/redocly.yaml",
     "dev": "pnpm --filter frontend dev",
     "test:backend": "node scripts/gradlew.mjs test integrationTest",
-    "test:frontend": "pnpm --filter frontend test"
+    "test:frontend": "pnpm --filter frontend test",
+    "stack:up": "node scripts/stack.mjs up",
+    "stack:down": "node scripts/stack.mjs down",
+    "stack:logs": "node scripts/stack.mjs logs",
+    "stack:smoke": "node scripts/stack-smoke.mjs",
+    "stack:scan": "node scripts/stack-scan.mjs"
   },
   "devDependencies": {
     "@redocly/cli": "2.95.1"

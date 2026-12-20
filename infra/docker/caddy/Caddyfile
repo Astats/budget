@@ -1,0 +1,44 @@
+# Local edge (AD14): one origin for the SPA and the API, HTTPS, and the BUILD_PLAN §6.3 headers.
+{
+	# Caddy's own local CA; the root certificate is in the caddy_data volume
+	# (/data/caddy/pki/authorities/local/root.crt). Trust it on the host to avoid browser warnings.
+	local_certs
+	skip_install_trust
+	# Nothing listens on :80, and the admin API is not needed.
+	auto_https disable_redirects
+	admin off
+}
+
+https://localhost:8443 {
+	encode zstd gzip
+
+	# Deferred (because of the "-" deletions), so these replace what the backend sends.
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+		-X-Powered-By
+	}
+
+	# API and sign-in paths go to Spring; the management port (8081) is never proxied.
+	@backend path /api/* /oauth2/* /login /login/* /logout
+	handle @backend {
+		reverse_proxy app:8080
+	}
+
+	# Everything else is the SPA: real files, or index.html for client-side routes.
+	handle {
+		root * /srv
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@shell not path /assets/*
+		header @shell Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

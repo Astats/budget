@@ -219,3 +219,60 @@ root `pnpm check` with a codegen drift check.
 **Explore further**
 - Add `format: email` to a new optional `contact` property of `Info` in the contract only. Which
   builds and tests fail, which pass, and why does the contract test still pass?
+
+## Step 0.5 — Local stack with Docker Compose (2026-12-18)
+
+**What was built:** the backend image (`infra/docker/Dockerfile`), the SPA/edge image
+(`web.Dockerfile`), and `compose.yaml` with PostgreSQL, Keycloak (realm `budget`), a one-shot
+`migrate`, the `app` and Caddy on `https://localhost:8443`; `pnpm stack:up|down|logs|smoke|scan`.
+
+**Concepts used**
+- Multi-stage builds — the JDK, Gradle and caches stay in the build stage; the runtime stage gets a
+  trimmed JRE and the app. BuildKit cache mounts (`--mount=type=cache`) keep Gradle downloads between
+  builds without putting them in a layer.
+- Layered jars — `java -Djarmode=tools -jar app.jar extract --layers`: dependencies, loader,
+  snapshot dependencies and application become separate image layers; a code change ships ~30 KB.
+- `jlink` — builds a JRE that contains only the listed modules (68 MB instead of ~200 MB).
+- Distroless — no shell, no package manager, nothing for an attacker to use and little for a scanner to
+  flag (0 findings). RUN steps in such a stage must use the exec form.
+- AOT cache (JEP 514/515) — a training run records loaded and linked classes plus method profiles;
+  the next JVM maps them instead of redoing the work. Measured: 2.8 s instead of 5.0 s to ready.
+- Compose startup order — `depends_on` with `service_healthy` (Postgres, Keycloak, app) and
+  `service_completed_successfully` (migrate); `up --wait` blocks until everything is healthy.
+- Issuer mismatch — `keycloak.localhost`: browsers send `*.localhost` to loopback; a network alias
+  gives the same name to the container. One issuer string for browser and backend.
+- Least privilege per container — non-root user, `cap_drop: ALL`, `no-new-privileges`,
+  `read_only: true` with a `tmpfs` for `/tmp`; two database roles (owner vs app).
+
+**Decisions and trade-offs:** [ADR 0005](adr/0005-container-image-and-local-stack.md) — distroless +
+jlink, Java healthcheck class, AOT cache trained at build time, smoke test inside the network, and the
+image size budget.
+
+**Gotchas hit**
+- Hibernate's `ddl-auto: validate` opens a connection even with JDBC metadata access off: the training
+  run sets `ddl-auto=none`.
+- The training run doubled as a test of the jlink list: Spring Data needed `java.compiler`.
+- `migrate` runs without a web server, so a `@Configuration` that needs `HttpSecurity` broke it:
+  `@ConditionalOnWebApplication`, plus `MigrateModeIT` (which fails without the fix).
+- Gradle dependency verification passed on this machine only because the local cache already had
+  parent POMs: regenerate `verification-metadata.xml` against an empty `GRADLE_USER_HOME`.
+- Caddy chooses the site by `Host` header and answers unknown hosts with an empty 200.
+- The Caddy binary has a file capability; with `cap_drop: ALL` it cannot start until `setcap -r`.
+- Avast Web Shield intercepts HTTPS to `localhost` and replaces untrusted certificates; trust Caddy's
+  root for your Windows user (README), and test from inside the network.
+- Git Bash rewrites `/healthcheck` into a Windows path in `docker exec` arguments: `MSYS_NO_PATHCONV=1`.
+- Trivy exits 1 both for findings and for its own errors: use a distinct `--exit-code`.
+
+**Official docs**
+- [Docker — multi-stage builds](https://docs.docker.com/build/building/multi-stage/) and
+  [cache mounts](https://docs.docker.com/build/cache/optimize/#use-cache-mounts)
+- [Compose — startup order](https://docs.docker.com/compose/how-tos/startup-order/)
+- [Spring Boot — efficient container images](https://docs.spring.io/spring-boot/reference/packaging/container-images/efficient-images.html)
+- [Keycloak — hostname](https://www.keycloak.org/server/hostname) and
+  [importing realms](https://www.keycloak.org/server/importExport)
+- [Caddy — reverse_proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+- [Trivy — image scanning](https://trivy.dev/latest/docs/target/container_image/)
+
+**Explore further**
+- Run `docker history budget-app:local`, change one line in `InfoController` and rebuild: which layers
+  are rebuilt and pushed? Then add a dependency and compare.

@@ -573,9 +573,9 @@ controller fails the build.
   non-root, digest pinning, healthchecks, `depends_on` conditions).
 
 **DoD:** `pnpm stack:up` on a clean machine brings everything up; `https://localhost:8443/api/v1/info`
-answers through Caddy with all §6.3 headers; the image runs as non-root (`docker inspect`), is < 250 MB,
-and `trivy image` finds no critical CVEs; container start-to-ready time recorded in the tracker (with and
-without the AOT cache).
+answers through Caddy with all §6.3 headers; the image runs as non-root (`docker inspect`), is < 250 MB
+compressed (owner decision, ADR 0005), and `trivy image` finds no critical CVEs; container
+start-to-ready time recorded in the tracker (with and without the AOT cache).
 
 #### Step 0.6 — CI pipeline
 **Tasks**
@@ -1102,7 +1102,16 @@ repo and CI.
   through the Vite proxy; renaming a contract property breaks `javac` and `tsc`; drift check proven
   both ways. Fixed a Step 0.2 bug: an unsafe request created a JDBC session for the CSRF token (500) →
   SPA CSRF mode now (403). ADR 0004.
-- [ ] 0.5 Local stack with Docker Compose
+- [x] 0.5 Local stack with Docker Compose — 2026-12-20 — Postgres 18.7, Keycloak 26.8.3, Caddy 2.11.9,
+  Node 24.24.0 (SPA build), Temurin 25.0.5.1+2 JDK → jlink runtime on distroless `cc-debian13`, Trivy
+  0.77.0; all pinned by index digest. `pnpm stack:up` from a clean `.env` and empty volumes: healthy in
+  ~75 s. `pnpm stack:smoke` green (20 checks: health, non-root, §6.3 headers, API, CSRF 403, SPA
+  fallback, management not proxied, same issuer from browser and app). Image: **140 MB compressed**
+  (~297 MB uncompressed: base 43, JRE 68, dependencies 78, AOT cache 108); web image 44 MB. Start to
+  ready (JVM "process running for", 3 runs): **2.8 s with the AOT cache, 5.0 s without**. Trivy: app
+  0 findings; web 0 CRITICAL, 23 HIGH (busybox/OpenSSL/Caddy's Go libraries, fixed by base bumps).
+  Fixed from Step 0.2: `migrate` failed on web-only security beans (`MigrateModeIT`), and
+  `verification-metadata.xml` lacked checksums that only an empty Gradle cache needs. ADR 0005.
 - [ ] 0.6 CI pipeline
 
 ### Phase 1 — Backend core API
@@ -1172,6 +1181,9 @@ repo and CI.
 - 2026-12-18 — ADR 0004: generated Java code in `com.astats.api` (outside Modulith), `useJspecify`,
   fluent DTO setters, spec passed as a file URI, the renamed Atlassian validator; contract validation
   becomes automatic for every integration-test exchange in Step 1.4.
+- 2026-12-20 — ADR 0005: distroless + jlink runtime, AOT cache trained in the image build, Java
+  healthcheck class, `keycloak.localhost` issuer, smoke test inside the Compose network. Owner decision:
+  the 250 MB image budget applies to the **compressed** size (keeps the AOT cache).
 
 ### Open questions
 - (none yet)

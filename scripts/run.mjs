@@ -31,7 +31,9 @@ export function run(command, args, { cwd = ROOT } = {}) {
  */
 function spawn(command, args, options) {
   if (!IS_WINDOWS) return spawnSync(command, args, options);
-  const line = [command, ...args].map((part) => (/[\s"]/.test(part) ? `"${part}"` : part)).join(' ');
+  const line = [command, ...args]
+    .map((part) => (/[\s"]/.test(part) ? `"${part}"` : part))
+    .join(' ');
   return spawnSync(line, { ...options, shell: true });
 }
 

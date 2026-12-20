@@ -96,3 +96,41 @@ pnpm check frontend  # only some groups: api, backend, frontend
 ```
 
 `pnpm check` needs Docker running (backend integration tests use Testcontainers).
+
+## Local stack (Docker Compose)
+
+Everything in containers, the way it will run in the cloud: PostgreSQL, Keycloak, the backend (plus a
+one-shot `migrate` container for Flyway) and Caddy serving the SPA and proxying the API
+([docs/architecture.md §6.1](docs/architecture.md#61-local-docker-compose--phase-04)). Needs Docker
+Desktop running.
+
+```powershell
+pnpm stack:up            # build images, start, wait until healthy (creates .env from .env.example)
+pnpm stack:smoke         # health, non-root, image size, §6.3 headers, API, CSRF, issuer
+pnpm stack:scan          # Trivy: fails on fixable CRITICAL vulnerabilities
+pnpm stack:logs app      # follow one service's logs
+pnpm stack:down          # stop (keeps data); add --volumes to delete the data too
+```
+
+| What | Where |
+|---|---|
+| App (SPA + API) | https://localhost:8443 |
+| Keycloak (admin console at `/admin`) | http://keycloak.localhost:8180 |
+| Dev users of realm `budget` | `alice`, `bob`: passwords in `.env` (dev-only) |
+| PostgreSQL (`budget_owner`, `budget_app`) | `127.0.0.1:5432`, database `budget` |
+
+**Trust Caddy's local certificate (once per machine).** Caddy signs `localhost` with its own CA, which
+your browser does not know yet. Antivirus with HTTPS scanning (e.g. Avast Web Shield) replaces untrusted
+certificates with its own "untrusted" one, so trust Caddy's root for your Windows user (no admin rights
+needed; the stack must be running):
+
+```powershell
+docker compose --env-file .env -f infra/docker/compose.yaml cp web:/data/caddy/pki/authorities/local/root.crt caddy-local-root.crt
+```
+
+```powershell
+certutil -user -addstore Root caddy-local-root.crt
+```
+
+The root lives in the `caddy_data` volume: after `pnpm stack:down --volumes` Caddy makes a new one.
+Remove the old one in `certmgr.msc` (Current User → Trusted Root Certification Authorities).
