@@ -1,0 +1,184 @@
+# Pull request and main-branch pipeline (TEST_PLAN §7.1). Every job must pass to merge.
+# Actions and container images are pinned by commit SHA / digest (the comment is the version, which
+# Renovate keeps in step). The workflow token can only read unless a job asks for more.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per branch/PR; a newer push cancels the older run (but never on main).
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  OSV_SCANNER_IMAGE: ghcr.io/google/osv-scanner:v2.8.0@sha256:ac5adadd5ad1bedcb2b09b68f7955084237754dbcc2cb77220fdb05d3d71cb7e
+  SEMGREP_IMAGE: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  # 1–3: backend `gradlew check`, API lint + codegen drift, frontend lint/typecheck/test/build.
+  check:
+    name: pnpm check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # Only main writes the Gradle cache; PRs read it (no cache poisoning from branches).
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Testcontainers uses the runner's Docker for the integration tests.
+      - run: pnpm check
+      - name: Frontend coverage
+        run: pnpm --filter frontend test:coverage
+      - name: Upload coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: |
+            backend/build/reports/jacoco/
+            frontend/coverage/
+          if-no-files-found: warn
+      - name: Upload test reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            backend/build/reports/
+            backend/build/test-results/
+
+  # 4–5: images (amd64 on every run, arm64 natively on main), Trivy image gate, and the Compose stack
+  # smoke test (Playwright and ZAP join it with the E2E steps).
+  image:
+    name: image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # arm64 (Fargate Graviton, EKS ARM nodes) builds natively on an ARM runner, on main only.
+        # The whole list comes from one expression: a static `include` would add arm64 to PRs too.
+        include: >-
+          ${{ fromJSON(github.ref == 'refs/heads/main'
+          && '[{"arch":"amd64","runner":"ubuntu-24.04"},{"arch":"arm64","runner":"ubuntu-24.04-arm"}]'
+          || '[{"arch":"amd64","runner":"ubuntu-24.04"}]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: infra/docker/Dockerfile
+          tags: budget-app:local
+          load: true
+          push: false
+          cache-from: type=gha,scope=app-${{ matrix.arch }}
+          cache-to: type=gha,scope=app-${{ matrix.arch }},mode=max
+      - name: Build web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: infra/docker/web.Dockerfile
+          tags: budget-web:local
+          load: true
+          push: false
+          cache-from: type=gha,scope=web-${{ matrix.arch }}
+          cache-to: type=gha,scope=web-${{ matrix.arch }},mode=max
+      - name: Trivy image scan (fails on fixable CRITICAL)
+        run: node scripts/stack-scan.mjs
+      - name: Start the Compose stack
+        run: node scripts/stack.mjs up --no-build
+      - name: Stack smoke test
+        run: node scripts/stack-smoke.mjs
+      - name: Compose logs
+        if: ${{ failure() }}
+        run: docker compose --env-file .env -f infra/docker/compose.yaml logs --no-color
+      - name: Stop the stack
+        if: ${{ always() }}
+        run: node scripts/stack.mjs down --volumes
+
+  # 6: security scanners. CodeQL runs in codeql.yml.
+  gitleaks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history, not just the last commit
+          persist-credentials: false
+      - name: Scan the git history for secrets
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro"
+          "$GITLEAKS_IMAGE" git /repo --redact --no-banner --exit-code 1
+
+  osv-scanner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan the lockfiles for known vulnerabilities
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" "$OSV_SCANNER_IMAGE" scan source
+          -L /repo/backend/gradle.lockfile -L /repo/backend/buildscript-gradle.lockfile
+          -L /repo/pnpm-lock.yaml
+
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # p/spring from BUILD_PLAN no longer exists on semgrep.dev; its rules are part of p/java.
+      # Excluded until 2026-12-24 (tracker open question): pnpm's minimumReleaseAge stays at 1 day
+      # until every locked package is older than the 7 days the rule asks for.
+      - name: Static analysis
+        run: >-
+          docker run --rm -v "$PWD:/src:ro" -w /src "$SEMGREP_IMAGE" semgrep scan
+          --config p/java --config p/typescript --config p/react --config p/owasp-top-ten
+          --config p/secrets --metrics off --error
+          --exclude-rule package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+
+  trivy-fs:
+    name: trivy fs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Vulnerabilities, secrets and misconfigurations (fails on fixable HIGH/CRITICAL)
+        run: >-
+          docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE" fs --quiet
+          --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          /src

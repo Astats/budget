@@ -14,6 +14,10 @@ findsecbugs = "1.14.0"
 jacoco = "0.8.16"
 
 [libraries]
+# Constraints only (never declared directly): lift vulnerable transitive versions (see build.gradle.kts).
+guava = { module = "com.google.guava:guava", version = "33.8.0-jre" }
+handlebars = { module = "com.github.jknack:handlebars", version = "4.5.2" }
+
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
 spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
 

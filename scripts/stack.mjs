@@ -1,5 +1,6 @@
 // Local Docker Compose stack (BUILD_PLAN Step 0.5).
 //   pnpm stack:up           build images and start everything; waits until all services are healthy
+//   pnpm stack:up --no-build    ...with images that already exist (CI)
 //   pnpm stack:down         stop and remove the containers (data volumes are kept)
 //   pnpm stack:down --volumes   ...and delete the database, Keycloak and Caddy volumes too
 //   pnpm stack:logs [service]   follow the logs
@@ -28,7 +29,9 @@ ensureEnvFile();
 
 switch (command) {
   case 'up': {
-    const code = run('docker', [...COMPOSE, 'up', '--detach', '--build', '--wait', ...rest]);
+    // `--no-build` starts from images built elsewhere (CI builds them with a layer cache).
+    const build = rest.includes('--no-build') ? [] : ['--build'];
+    const code = run('docker', [...COMPOSE, 'up', '--detach', ...build, '--wait', ...rest]);
     if (code === 0) {
       console.log(`
 Stack is up:

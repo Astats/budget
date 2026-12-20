@@ -1,0 +1,97 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Dependency updates (BUILD_PLAN Step 0.6, SECURITY.md T14). Every update is a PR that must pass CI.",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests",
+    ":dependencyDashboard",
+    ":semanticCommits"
+  ],
+  "timezone": "Europe/Riga",
+  "schedule": [
+    "before 7am on monday"
+  ],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 5,
+  "labels": [
+    "dependencies"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 7am on the first day of the month"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Container images pinned by digest in workflow env blocks, Node scripts (docker run) and the Testcontainers config.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/",
+        "/^scripts/.+\\.mjs$/",
+        "/^backend/src/.+\\.java$/"
+      ],
+      "matchStrings": [
+        "(?<depName>[a-z0-9][a-z0-9./_-]*/[a-z0-9._-]+):(?<currentValue>v?\\d[\\w.+-]*)@(?<currentDigest>sha256:[a-f0-9]{64})",
+        "(?:\\x27|\")(?<depName>node|postgres):(?<currentValue>\\d[\\w.+-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "ADR 0003: typescript-eslint supports TypeScript < 6.1 only.",
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<6.1"
+    },
+    {
+      "description": "ADR 0003: eslint-plugin-jsx-a11y does not support ESLint 10 yet.",
+      "matchPackageNames": [
+        "eslint",
+        "@eslint/js"
+      ],
+      "allowedVersions": "<10"
+    },
+    {
+      "description": "Spring Boot and the libraries it manages move together.",
+      "matchPackageNames": [
+        "org.springframework.boot",
+        "org.springframework.boot:**"
+      ],
+      "groupName": "Spring Boot"
+    },
+    {
+      "description": "Keep Testcontainers' Postgres (TestcontainersConfiguration) and Compose on the same major.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "postgres"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Actions and image digests: one weekly PR.",
+      "matchManagers": [
+        "github-actions",
+        "dockerfile",
+        "docker-compose",
+        "custom.regex"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest",
+        "patch",
+        "minor"
+      ],
+      "groupName": "CI and container images"
+    }
+  ]
+}

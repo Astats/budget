@@ -276,3 +276,41 @@ image size budget.
 **Explore further**
 - Run `docker history budget-app:local`, change one line in `InfoController` and rebuild: which layers
   are rebuilt and pushed? Then add a dependency and compare.
+
+## Step 0.6 — CI pipeline (2026-12-20)
+
+**What was built:** `.github/workflows/ci.yml` (pnpm check with coverage artifacts; image build for
+amd64, plus arm64 on `main`; Trivy image gate; the Compose stack with `stack:smoke`; gitleaks,
+OSV-Scanner, Semgrep, Trivy fs), `codeql.yml`, and `renovate.json`.
+
+**Concepts used**
+- Workflows, jobs, steps and runners; a matrix (one image job per architecture) built from an
+  expression.
+- Supply-chain hardening: actions pinned by commit SHA (a tag can be moved, a SHA cannot), images by
+  digest, a read-only `GITHUB_TOKEN` by default, `persist-credentials: false`, `concurrency` groups,
+  and a cache only `main` may write (cache poisoning).
+- Scanners and what each sees: gitleaks (secrets in history), OSV-Scanner (lockfiles vs. OSV
+  database), Semgrep (pattern rules on source), CodeQL (data-flow analysis), Trivy (files and images).
+- BuildKit's GitHub Actions cache (`type=gha`) and loading images into the runner's Docker.
+- Renovate: digest pinning, grouping, a 7-day release-age delay, a regex manager for images in
+  scripts and Java, and rules that encode ADR decisions (TypeScript 6.0, ESLint 9).
+
+**Decisions and trade-offs:** [ADR 0006](adr/0006-ci-pipeline-and-dependency-updates.md).
+
+**Gotchas hit**
+- Antivirus TLS interception also breaks containers on this machine (Semgrep, OSV-Scanner): locally a
+  CA bundle with the antivirus root is mounted; CI needs nothing.
+- A static matrix `include` adds combinations instead of filtering them.
+- Files created on Windows have no executable bit in git: `git update-index --chmod=+x`.
+- Partial `--write-verification-metadata` runs can leave the file incomplete: regenerate against an
+  empty Gradle home.
+
+**Official docs**
+- [GitHub Actions — workflow syntax](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions)
+- [Security hardening for GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions)
+- [Renovate docs](https://docs.renovatebot.com/)
+- [actionlint checks](https://github.com/rhysd/actionlint/blob/main/docs/checks.md)
+
+**Explore further**
+- Open a PR that adds a fake AWS key to a test file: which job fails first, and what does GitHub's own
+  push protection do before CI even runs?
