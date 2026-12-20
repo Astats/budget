@@ -1,0 +1,148 @@
+# Local stack (BUILD_PLAN Step 0.5, docs/architecture.md §6.1). Start it with `pnpm stack:up`.
+# Every value comes from the repository's .env (created from .env.example on first start).
+# Images are pinned by multi-arch index digest; tags are kept for humans and for Dependabot.
+name: budget
+
+# Shared settings for the two containers that run the backend image.
+x-backend: &backend
+  image: budget-app:local
+  build:
+    context: ../..
+    dockerfile: infra/docker/Dockerfile
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  environment: &backend-env
+    DB_URL: jdbc:postgresql://postgres:5432/budget
+    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+
+services:
+  postgres:
+    image: postgres:18.7-trixie@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in .env}
+      BUDGET_OWNER_PASSWORD: ${BUDGET_OWNER_PASSWORD:?set in .env}
+      BUDGET_APP_PASSWORD: ${BUDGET_APP_PASSWORD:?set in .env}
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+      - ./postgres/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    ports:
+      # Loopback only, for psql / IDE tools on the host.
+      - 127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432
+    healthcheck:
+      # Over TCP: during first-start initialisation the server listens on the socket only, so this
+      # stays unhealthy until the roles and the database exist.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=budget_owner, --dbname=budget]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
+    command: [start-dev, --import-realm]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?set in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
+      # Issuer mismatch fix (docs/architecture.md §6.1): one URL for the browser and the backend.
+      # Browsers resolve *.localhost to the loopback address (the published port below); inside this
+      # network the alias below points the same name at this container, which listens on the same
+      # port. So the token's `iss` is identical for both.
+      KC_HOSTNAME: http://keycloak.localhost:8180
+      KC_HTTP_PORT: "8180"
+      KC_HEALTH_ENABLED: "true"
+      # Placeholders in realm-budget.json (only read while importing the realm).
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?set in .env}
+      DEV_USER_ALICE_PASSWORD: ${DEV_USER_ALICE_PASSWORD:?set in .env}
+      DEV_USER_BOB_PASSWORD: ${DEV_USER_BOB_PASSWORD:?set in .env}
+    volumes:
+      - ./keycloak/realm-budget.json:/opt/keycloak/data/import/realm-budget.json:ro
+    ports:
+      - 127.0.0.1:8180:8180
+    networks:
+      default:
+        aliases: [keycloak.localhost]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      # The image has bash but no curl: ask the management port (9000) over /dev/tcp.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 20
+
+  # One-shot: applies Flyway migrations as the schema owner, then exits.
+  migrate:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      SPRING_PROFILES_ACTIVE: migrate
+      DB_USERNAME: budget_owner
+      DB_PASSWORD: ${BUDGET_OWNER_PASSWORD:?set in .env}
+    healthcheck:
+      disable: true
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      SPRING_PROFILES_ACTIVE: local
+      DB_USERNAME: budget_app
+      DB_PASSWORD: ${BUDGET_APP_PASSWORD:?set in .env}
+      # Read from Step 1.3 (sign-in); defined here so the stack is complete.
+      OIDC_REGISTRATION_ID: keycloak
+      OIDC_ISSUER_URI: http://keycloak.localhost:8180/realms/budget
+      OIDC_CLIENT_ID: budget-web
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?set in .env}
+      OIDC_LOGOUT_STYLE: oidc
+      PUBLIC_BASE_URL: https://localhost:8443
+    # Not published: reachable only through Caddy (8080) and inside the network (8081).
+    expose: ["8080"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+
+  web:
+    image: budget-web:local
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    ports:
+      - 127.0.0.1:8443:8443
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, wget, --quiet, --spider, --no-check-certificate, https://localhost:8443/]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

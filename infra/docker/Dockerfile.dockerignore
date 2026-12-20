@@ -1,0 +1,11 @@
+# Context for infra/docker/Dockerfile (repository root): only what the backend build needs.
+*
+!api/openapi.yaml
+!backend/gradlew
+!backend/gradle/
+!backend/*.kts
+!backend/gradle.properties
+!backend/*.lockfile
+!backend/config/
+!backend/src/main/
+!infra/docker/HealthCheck.java

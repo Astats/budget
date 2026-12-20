@@ -9,7 +9,13 @@ const frontend = (script) => ['pnpm', ['--filter', 'frontend', script]];
 
 /** [group, label, command, args, cwd] */
 const CHECKS = [
-  ['api', 'redocly lint', 'pnpm', ['exec', 'redocly', 'lint', 'api/openapi.yaml', '--config', 'api/redocly.yaml'], ROOT],
+  [
+    'api',
+    'redocly lint',
+    'pnpm',
+    ['exec', 'redocly', 'lint', 'api/openapi.yaml', '--config', 'api/redocly.yaml'],
+    ROOT,
+  ],
   ['api', 'codegen drift', 'node', ['scripts/codegen-drift.mjs'], ROOT],
   ['backend', 'gradlew check', GRADLEW, ['--console=plain', 'check'], backend],
   ['frontend', 'lint', ...frontend('lint'), ROOT],
@@ -31,7 +37,11 @@ for (const [group, label, command, args, cwd] of selected) {
   console.log(`\n━━━ ${group}: ${label} ━━━`);
   const started = performance.now();
   const code = run(command, args, { cwd });
-  results.push({ name: `${group}: ${label}`, ok: code === 0, seconds: (performance.now() - started) / 1000 });
+  results.push({
+    name: `${group}: ${label}`,
+    ok: code === 0,
+    seconds: (performance.now() - started) / 1000,
+  });
 }
 
 console.log('\n━━━ summary ━━━');

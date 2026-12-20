@@ -3,4 +3,6 @@ import path from 'node:path';
 
 import { GRADLEW, ROOT, run } from './run.mjs';
 
-process.exit(run(GRADLEW, ['--console=plain', ...process.argv.slice(2)], { cwd: path.join(ROOT, 'backend') }));
+process.exit(
+  run(GRADLEW, ['--console=plain', ...process.argv.slice(2)], { cwd: path.join(ROOT, 'backend') }),
+);
