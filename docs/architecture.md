@@ -146,6 +146,28 @@ frontend/src/
 | `GET :8081/actuator/health/{liveness,readiness}` | management port, not exposed | Probes |
 | `GET :8081/actuator/prometheus` | management port, not exposed | Metrics scrape (local/k8s) |
 
+### 4.4 Error codes
+
+Every error body is a `Problem` with `type` = `urn:budget:problem:<code>` and the response's
+`X-Request-Id` as `requestId` (`shared.web.ProblemDetailsAdvice`, ADR 0007). The SPA translates
+`code`; `title` is only the English status phrase, and there is no `detail`.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `validation-failed` | Bean validation, a wrongly typed or unknown JSON property, a bad or missing query parameter or header; `errors[]` lists each field |
+| 400 | `malformed-json` | Not parseable JSON, trailing content, an empty body, a body of the wrong shape |
+| 404 | `not-found` (or a specific `…-not-found`) | Unknown path, or a resource that doesn't exist **or belongs to another user** |
+| 405 / 406 / 413 / 415 | `method-not-allowed` / `not-acceptable` / `payload-too-large` / `unsupported-media-type` | Raised by Spring MVC |
+| 409 | specific, e.g. `category-name-taken` | `ConflictException` |
+| 412 / 428 | `precondition-failed` / `precondition-required` | Stale / missing `If-Match` |
+| 422 | specific, e.g. `date-range-reversed`, `date-range-too-long` | `UnprocessableEntityException` |
+| 500 / 503 | `internal-error` / `service-unavailable` | Anything unexpected (logged with stack trace, nothing in the body) |
+| other 4xx / 5xx | `bad-request` / `internal-error` | Fallback |
+
+`errors[].code` values: `required`, `too-small`, `too-large`, `invalid-size`, `invalid-format`,
+`invalid-type`, `unknown-property`, `invalid` (any other constraint). `errors[].field` is a JSON path
+(`items[2].date`) or the parameter/header name.
+
 ## 5. Sign-in flow (BFF)
 
 ```mermaid

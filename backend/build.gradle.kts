@@ -80,6 +80,7 @@ testing {
                 implementation(platform(libs.spring.modulith.bom))
                 implementation(libs.assertj.core)
                 implementation(libs.mockito.core)
+                implementation(libs.jqwik)
                 implementation(libs.spring.modulith.starter.test)
             }
         }
@@ -278,6 +279,19 @@ tasks.jacocoTestCoverageVerification {
             // added as those modules get code (Phase 1).
             limit {
                 counter = "LINE"
+                minimum = "0.80".toBigDecimal()
+            }
+        }
+        rule {
+            // Domain and service code (BUILD_PLAN §5): each listed package on its own.
+            element = "PACKAGE"
+            includes = listOf("com.astats.budget.shared", "com.astats.budget.shared.*")
+            limit {
+                counter = "LINE"
+                minimum = "0.90".toBigDecimal()
+            }
+            limit {
+                counter = "BRANCH"
                 minimum = "0.80".toBigDecimal()
             }
         }

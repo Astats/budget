@@ -36,6 +36,21 @@ public final class ContractValidator {
                 .isEmpty();
     }
 
+    /**
+     * Asserts that {@code body} is a valid {@code Problem} (schema {@code components.schemas.Problem}),
+     * by validating it as the documented problem response {@code 429} of {@code GET /api/v1/info}.
+     */
+    public static void assertIsContractProblem(String body) {
+        var request = SimpleRequest.Builder.get("/api/v1/info").build();
+        var response = SimpleResponse.Builder.status(429)
+                .withContentType("application/problem+json")
+                .withBody(body)
+                .build();
+        assertThat(validate(request, response).getMessages())
+                .as("Problem schema violations in %s", body)
+                .isEmpty();
+    }
+
     static ValidationReport validate(EntityExchangeResult<?> exchange) {
         return VALIDATOR.validate(toRequest(exchange), toResponse(exchange));
     }

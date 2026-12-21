@@ -12,6 +12,7 @@ palantir-java-format = "2.103.0"
 spotbugs = "4.10.5"
 findsecbugs = "1.14.0"
 jacoco = "0.8.16"
+jqwik = "1.10.2"
 
 [libraries]
 # Constraints only (never declared directly): lift vulnerable transitive versions (see build.gradle.kts).
@@ -51,6 +52,7 @@ spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-te
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 openapi-request-validator-core = { module = "com.atlassian.oai:openapi-request-validator-core", version = "3.0.0" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
 
 # Build tools (resolved by their Gradle plugins)
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }

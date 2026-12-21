@@ -6,6 +6,13 @@ spring:
   threads:
     virtual:
       enabled: true
+  jackson:
+    deserialization:
+      # AD12: unknown properties are a 400, which also blocks mass assignment of fields a client
+      # must not set. Set explicitly rather than relying on Spring or Jackson defaults.
+      fail-on-unknown-properties: true
+      # `{"a":1} garbage` is malformed, not "the first value".
+      fail-on-trailing-tokens: true
   jpa:
     open-in-view: false
     hibernate:

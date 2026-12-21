@@ -46,6 +46,8 @@ class InfoContractIT {
         assertMatchesContract(exchange);
         // BUILD_PLAN §6.1: API responses are never cached.
         assertThat(exchange.getResponseHeaders().getCacheControl()).contains("no-store");
+        // Step 1.1: every response carries a server-generated request id.
+        assertThat(exchange.getResponseHeaders().getFirst("X-Request-Id")).matches("[0-9a-f-]{36}");
     }
 
     /** Guards the guard: the validator must reject a response the contract doesn't allow. */
