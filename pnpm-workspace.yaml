@@ -1,3 +1,13 @@
 packages:
   - frontend
   - e2e
+
+# Supply-chain hardening (SECURITY.md T14; Semgrep's pnpm rules).
+# Never install a version published less than a day ago (pnpm's default, made explicit). The real
+# delay is in Renovate, which proposes updates only after 7 days (renovate.json): most malicious
+# releases are found and pulled within days.
+minimumReleaseAge: 1440
+# Transitive dependencies may only come from the registry, never from git URLs or tarballs.
+blockExoticSubdeps: true
+# Refuse a version whose publishing trust (provenance, trusted publisher) is weaker than before.
+trustPolicy: no-downgrade

@@ -99,6 +99,8 @@ check(
   actuator.body.slice(0, 80),
 );
 
+// Plain HTTP on purpose: the local dev Keycloak inside the Compose network (TLS ends at Caddy).
+// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
 const discovery = await fetch(`${ISSUER}/.well-known/openid-configuration`).then((r) => r.json());
 check(
   'in-network: keycloak.localhost resolves to Keycloak, issuer matches',

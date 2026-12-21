@@ -1184,6 +1184,14 @@ repo and CI.
 - 2026-12-20 — ADR 0005: distroless + jlink runtime, AOT cache trained in the image build, Java
   healthcheck class, `keycloak.localhost` issuer, smoke test inside the Compose network. Owner decision:
   the 250 MB image budget applies to the **compressed** size (keeps the AOT cache).
+- 2026-12-20 — ADR 0006: scanners run from their own pinned images, arm64 built natively on `main`,
+  gates: fixable CRITICAL for images and fixable HIGH/CRITICAL for the repository; Renovate (7-day
+  delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
-- (none yet)
+- After 2026-12-24: raise `minimumReleaseAge` in `pnpm-workspace.yaml` to `10080` (7 days) and remove
+  the `--exclude-rule ...pnpm-minimum-release-age` from the Semgrep job in `ci.yml` (ADR 0006).
+- First Renovate Gradle PR: confirm it updates `gradle/verification-metadata.xml`; if not, add a
+  refresh step for those PRs (ADR 0006).
+- 🧑 Owner: install the Renovate GitHub App on the repository, and protect `main` (require the CI
+  and CodeQL checks to pass before merging).

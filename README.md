@@ -134,3 +134,11 @@ certutil -user -addstore Root caddy-local-root.crt
 
 The root lives in the `caddy_data` volume: after `pnpm stack:down --volumes` Caddy makes a new one.
 Remove the old one in `certmgr.msc` (Current User → Trusted Root Certification Authorities).
+
+## Continuous integration (`.github/workflows/`)
+
+Every pull request and every push to `main` runs [`ci.yml`](.github/workflows/ci.yml): `pnpm check`,
+the images (amd64; arm64 too on `main`) with a Trivy gate and the Compose smoke test, and gitleaks,
+OSV-Scanner, Semgrep and Trivy fs. [`codeql.yml`](.github/workflows/codeql.yml) runs CodeQL. Dependency
+updates come from Renovate ([`renovate.json`](renovate.json)) as pull requests that must pass CI.
+Decisions: [ADR 0006](docs/adr/0006-ci-pipeline-and-dependency-updates.md).

@@ -29,6 +29,14 @@ dependencyLocking { lockAllConfigurations() }
 
 buildscript {
     configurations.classpath { resolutionStrategy.activateDependencyLocking() }
+    // The OpenAPI generator pulls versions with known vulnerabilities onto the plugin classpath
+    // (Trivy fs). They only run at build time, but a clean scan keeps real findings visible.
+    dependencies {
+        constraints {
+            classpath(libs.guava) { because("CVE-2026-102554 in older Guava") }
+            classpath(libs.handlebars) { because("CVE-2026-55760 in Handlebars < 4.5.2") }
+        }
+    }
 }
 
 dependencies {
@@ -91,7 +99,6 @@ testing {
                 implementation(libs.spring.modulith.starter.test)
                 implementation(libs.openapi.request.validator.core)
                 implementation(libs.testcontainers.postgresql)
-                implementation(libs.spring.modulith.starter.test)
             }
             targets.all {
                 testTask.configure { shouldRunAfter(tasks.test) }
@@ -103,6 +110,13 @@ testing {
 // The integration tests see the application's full runtime classpath (starters, driver, ...).
 configurations.named("integrationTestImplementation") { extendsFrom(configurations.implementation.get()) }
 configurations.named("integrationTestRuntimeOnly") { extendsFrom(configurations.runtimeOnly.get()) }
+
+// The contract validator (integration tests) brings an old Guava with a known vulnerability.
+dependencies {
+    constraints {
+        "integrationTestImplementation"(libs.guava) { because("CVE-2026-102554 in older Guava") }
+    }
+}
 
 tasks.named("check") { dependsOn(testing.suites.named("integrationTest")) }
 
