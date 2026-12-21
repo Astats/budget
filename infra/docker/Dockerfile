@@ -23,12 +23,16 @@ RUN java -Djarmode=tools -jar /app.jar extract --layers --destination /extracted
 RUN jlink --add-modules java.base,java.compiler,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.scripting,java.security.jgss,java.security.sasl,java.sql,java.transaction.xa,java.xml,jdk.charsets,jdk.management,jdk.naming.dns,jdk.net,jdk.unsupported,jdk.zipfs \
           --strip-debug --no-man-pages --no-header-files --compress=zip-6 \
           --output /jre
-# Healthcheck for a base image without a shell or curl (see HealthCheck.java).
+# Healthcheck for a base image without a shell or curl (see HealthCheck.java), and the launcher that
+# gives the AOT training run a clean environment (see RunWithCleanEnvironment.java).
 COPY infra/docker/HealthCheck.java /healthcheck/
-RUN javac --release 25 -d /healthcheck /healthcheck/HealthCheck.java && rm /healthcheck/HealthCheck.java
+COPY infra/docker/RunWithCleanEnvironment.java /training/
+RUN javac --release 25 -d /healthcheck /healthcheck/HealthCheck.java && rm /healthcheck/HealthCheck.java \
+ && javac --release 25 -d /training /training/RunWithCleanEnvironment.java \
+ && rm /training/RunWithCleanEnvironment.java
 
-# ---- 2. Runtime: distroless (glibc + CA certificates, no shell, no package manager) -------------
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
+# ---- 2. Runtime base: distroless (glibc + CA certificates, no shell, no package manager) --------
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime
 ENV JAVA_HOME=/opt/java \
     PATH=/opt/java/bin:/usr/local/bin:/usr/bin:/bin \
     LANG=C.UTF-8
@@ -40,13 +44,17 @@ COPY --from=build /extracted/snapshot-dependencies/ ./
 COPY --from=build /healthcheck /healthcheck
 COPY --from=build /extracted/application/ ./
 
-# AOT cache training run (JEP 514/515): start the context once and record which classes are loaded,
-# linked and profiled. Must run on this exact JRE and class path, so it happens in this stage
-# (exec form: there is no shell). No database is needed: Hibernate skips JDBC metadata and schema
-# validation, the connection pool is lazy, and the context exits right after refresh. The run also
-# proves the jlink module list: a missing module fails the build here, not in production.
+# ---- 3. AOT cache training (JEP 514/515) ------------------------------------------------------
+# Start the context once and record which classes are loaded, linked and profiled. It needs the exact
+# JRE and class path of the final image, so this stage is the runtime stage plus the launcher; only
+# app.aot leaves it. No database is needed: Hibernate skips JDBC metadata and schema validation, the
+# connection pool is lazy, and the context exits right after refresh. The run also proves the jlink
+# module list: a missing module fails the build here, not in production. Exec form: no shell.
+FROM runtime AS aot-training
+COPY --from=build /training /training
 USER 0
-RUN ["java", "-XX:AOTCacheOutput=/app/app.aot", \
+RUN ["java", "-cp", "/training", "RunWithCleanEnvironment", \
+     "java", "-XX:AOTCacheOutput=/app/app.aot", \
      "-Dspring.context.exit=onRefresh", \
      "-Dspring.datasource.url=jdbc:postgresql://training.invalid/budget", \
      "-Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect", \
@@ -55,6 +63,9 @@ RUN ["java", "-XX:AOTCacheOutput=/app/app.aot", \
      "-Dlogging.level.org.springframework.jdbc.support.SQLErrorCodesFactory=error", \
      "-jar", "app.jar"]
 
+# ---- 4. Final image --------------------------------------------------------------------------
+FROM runtime
+COPY --from=aot-training /app/app.aot /app/app.aot
 # distroless "nonroot" user; the root filesystem can be mounted read-only (only /tmp is written).
 USER 65532:65532
 EXPOSE 8080

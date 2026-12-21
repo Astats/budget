@@ -303,7 +303,11 @@ OSV-Scanner, Semgrep, Trivy fs), `codeql.yml`, and `renovate.json`.
 - A static matrix `include` adds combinations instead of filtering them.
 - Files created on Windows have no executable bit in git: `git update-index --chmod=+x`.
 - Partial `--write-verification-metadata` runs can leave the file incomplete: regenerate against an
-  empty Gradle home.
+  empty Gradle home, with `--rerun-tasks` (an up-to-date task resolves nothing, so its tool
+  dependencies such as the Spotless formatter are never recorded).
+- The build environment leaks into a Dockerfile `RUN`: BuildKit sets `OTEL_*` variables for its own
+  tracing, and Spring Boot read them during the AOT training run. Builds should not depend on the
+  builder's environment.
 
 **Official docs**
 - [GitHub Actions — workflow syntax](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions)

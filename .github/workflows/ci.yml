@@ -160,14 +160,18 @@ jobs:
         with:
           persist-credentials: false
       # p/spring from BUILD_PLAN no longer exists on semgrep.dev; its rules are part of p/java.
-      # Excluded until 2026-12-24 (tracker open question): pnpm's minimumReleaseAge stays at 1 day
-      # until every locked package is older than the 7 days the rule asks for.
+      # Exclusions:
+      # - pnpm minimum release age, until 2026-12-24 (tracker open question): pnpm's minimumReleaseAge
+      #   stays at 1 day until every locked package is older than the 7 days the rule asks for.
+      # - Renovate minimum release age, permanently: renovate.json sets it once at the top level, which
+      #   applies to every package; the rule wants it repeated in each packageRules entry (ADR 0006).
       - name: Static analysis
         run: >-
           docker run --rm -v "$PWD:/src:ro" -w /src "$SEMGREP_IMAGE" semgrep scan
           --config p/java --config p/typescript --config p/react --config p/owasp-top-ten
           --config p/secrets --metrics off --error
           --exclude-rule package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+          --exclude-rule package_managers.renovate.renovate-missing-minimum-release-age.renovate-missing-minimum-release-age
 
   trivy-fs:
     name: trivy fs

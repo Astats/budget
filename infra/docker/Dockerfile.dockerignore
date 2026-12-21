@@ -9,3 +9,4 @@
 !backend/config/
 !backend/src/main/
 !infra/docker/HealthCheck.java
+!infra/docker/RunWithCleanEnvironment.java

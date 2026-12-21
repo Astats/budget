@@ -32,12 +32,20 @@ credentials; only `main` writes the Gradle cache.
 ## Consequences
 
 - `p/spring` from BUILD_PLAN no longer exists on semgrep.dev (404); its rules are in `p/java`.
+- Semgrep's Renovate rule wants `minimumReleaseAge` repeated in every `packageRules` entry. The
+  top-level setting already applies to every package, and a later rule without the key does not
+  reset it, so that rule is excluded in CI.
 - Semgrep's pnpm rules asked for `minimumReleaseAge` ≥ 7 days, `blockExoticSubdeps` and
   `trustPolicy: no-downgrade`. The last two are on. The age stays at 1 day (explicit) until every
   locked package is older than 7 days (after 2026-12-24); until then that single rule is excluded in
   CI (tracker open question). Renovate already waits 7 days before proposing an update.
 - Trivy fs flagged build-time-only Guava and Handlebars versions (plugin classpath, integration
   tests); Gradle constraints lift them (generated code is byte-for-byte unchanged).
+- BuildKit on GitHub runners injects `OTEL_EXPORTER_OTLP_ENDPOINT=unix:///...` into `RUN` steps for its
+  own tracing. Spring Boot maps that variable onto its OTLP exporters, and the AOT training run failed
+  ("Invalid endpoint"); no Spring property overrides it. The training run now starts through a tiny
+  launcher (`infra/docker/RunWithCleanEnvironment.java`) that clears the environment, in its own
+  build stage, so only `app.aot` reaches the final image.
 - `backend/gradlew` was committed without the executable bit (created on Windows); fixed in the index.
 - Renovate's support for `gradle/verification-metadata.xml` must be confirmed on its first Gradle PR;
   if it does not update checksums, add a lockfile/metadata refresh step to those PRs.
