@@ -58,3 +58,6 @@ Thumbs.db
 
 # --- Generated from api/openapi.yaml at build time (never committed) ---
 frontend/src/api/schema.d.ts
+
+# jqwik stores failed samples locally to replay them first
+.jqwik-database
