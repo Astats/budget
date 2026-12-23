@@ -53,9 +53,6 @@ Kubernetes and a wider stack**. You are both the builder and a tutor: see "Teach
 - When a step introduces a concept the owner may not know yet (e.g. ECS task roles, CloudFront VPC
   origins, RLS, Helm hooks, GitOps), explain it briefly in chat **before** implementing: what it is, why
   this plan uses it, and the main alternative.
-- Steps marked **🎓 LEARN** contain a task the owner wants to try first. Stop, describe the goal and the
-  acceptance criteria, point to the official docs, and wait. If the owner says "do it for me", do it and
-  explain the result line by line. Then review their attempt against the DoD.
 - At the end of every step, append an entry to [docs/learning-journal.md](docs/learning-journal.md)
   (template at the top of that file): concepts used, decisions and trade-offs, official docs links, and
   one "explore further" question.

@@ -62,6 +62,13 @@ dependencies {
     runtimeOnly(libs.micrometer.registry.prometheus)
     annotationProcessor(libs.spring.boot.configuration.processor)
 
+    constraints {
+        // All three together: Tomcat modules must have the same version.
+        listOf(libs.tomcat.embed.core, libs.tomcat.embed.el, libs.tomcat.embed.websocket).forEach {
+            implementation(it) { because("CVE-2026-118028 in Tomcat < 11.0.29") }
+        }
+    }
+
     errorprone(libs.errorprone.core)
     errorprone(libs.nullaway)
     spotbugsPlugins(libs.findsecbugs.plugin)
@@ -285,7 +292,7 @@ tasks.jacocoTestCoverageVerification {
         rule {
             // Domain and service code (BUILD_PLAN §5): each listed package on its own.
             element = "PACKAGE"
-            includes = listOf("com.astats.budget.shared", "com.astats.budget.shared.*")
+            includes = listOf("com.astats.budget.shared", "com.astats.budget.shared.*", "com.astats.budget.*.internal")
             limit {
                 counter = "LINE"
                 minimum = "0.90".toBigDecimal()

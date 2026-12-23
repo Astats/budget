@@ -87,7 +87,10 @@ Expect an acknowledgement within 7 days. This is a personal learning project wit
 - Application layer: Hibernate `@TenantId` + repository methods scoped by user.
 - Database layer: RLS `ENABLE` + `FORCE` with policies on `app.user_id`, set per transaction; app role
   `budget_app` is not the owner and has no `BYPASSRLS`; migrations run as `budget_owner` in a separate
-  process. A pooled connection without the setting sees no rows.
+  process. A pooled connection without the setting sees no rows. The setting is transaction-local and
+  made for every transaction in `RowLevelSecurityJpaDialect` (ADR 0008).
+- The audit log is append-only for the app role; the app can only read the migration history.
+- Queries of the app role are cancelled after 5 s (`statement_timeout`).
 
 ## HTTP headers and Content Security Policy *(planned — Steps 0.5, 6.5)*
 

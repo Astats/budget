@@ -20,7 +20,7 @@ cloud-native Java, AWS, containers and Kubernetes** by building something real e
 | [TEST_PLAN.md](TEST_PLAN.md) | agent | Test strategy, tools, what to test, security tests, CI pipelines, tests per step |
 | [SECURITY.md](SECURITY.md) | everyone | Threat model (STRIDE), auth/session design, AWS security, vulnerability reporting |
 | [docs/architecture.md](docs/architecture.md) | agent + owner | System context, REST API conventions and endpoints, module layout, deployment topologies |
-| [docs/learning-path.md](docs/learning-path.md) | owner | What each phase teaches, 🎓 exercises, reading list, certification mapping |
+| [docs/learning-path.md](docs/learning-path.md) | owner | What each phase teaches, reading list, certification mapping |
 | [docs/learning-journal.md](docs/learning-journal.md) | owner | Written by the agent after every step: concepts, trade-offs, links |
 | [docs/adr/](docs/adr/) | everyone | Architecture decision records made during the build |
 
@@ -30,7 +30,7 @@ cloud-native Java, AWS, containers and Kubernetes** by building something real e
 2. Say: **"Start the next step of BUILD_PLAN.md."** The agent reads AGENTS.md, finds the first unchecked
    step, and works only on that.
 3. Review each step's commit and its journal entry. Steps marked 🧑 HUMAN need you (an AWS account, a
-   domain, an approval); steps marked 🎓 LEARN are ones you may want to try yourself first.
+   domain, an approval).
 
 ## Stack at a glance
 
