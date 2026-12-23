@@ -292,7 +292,7 @@ tasks.jacocoTestCoverageVerification {
         rule {
             // Domain and service code (BUILD_PLAN §5): each listed package on its own.
             element = "PACKAGE"
-            includes = listOf("com.astats.budget.shared", "com.astats.budget.shared.*")
+            includes = listOf("com.astats.budget.shared", "com.astats.budget.shared.*", "com.astats.budget.*.internal")
             limit {
                 counter = "LINE"
                 minimum = "0.90".toBigDecimal()

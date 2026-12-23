@@ -366,3 +366,45 @@ from an explicit status table (not reason phrases), no `detail`, and the request
 - Remove `fail-on-unknown-properties: true` from `application.yaml` and run `ProblemDetailsIT`:
   which test fails, and which attack (OWASP API3, mass assignment) does that setting stop once
   real DTOs exist?
+
+## Step 1.2 — Database schema, Flyway and tenancy (2026-12-23)
+
+**What was built:** five Flyway migrations (users, categories, transactions, imports, audit log, Spring
+Session, row-level security), the tenancy code in `shared.tenancy`, and entities with repositories for
+users, settings, categories and transactions.
+
+**Concepts used**
+- Row-level security (RLS): Postgres adds a policy to every query on a table (`V5__rls.sql`). `USING`
+  decides which rows you see, `WITH CHECK` which rows you may write.
+- `ENABLE` against `FORCE`: `ENABLE` exempts the table owner, `FORCE` doesn't. Superusers and
+  `BYPASSRLS` roles always skip it, so the app must be neither.
+- Two roles: `budget_owner` changes the schema, `budget_app` only reads and writes data.
+- `set_config(name, value, true)`: a setting that ends with the transaction, which makes it safe on
+  pooled connections. Afterwards it reads as `''`, not NULL, hence the `NULLIF` in the policies.
+- `@TenantId`: Hibernate fills the column on insert and adds it to every query it generates
+  (`CategoryEntity`). It doesn't touch native SQL; RLS does.
+- Composite foreign key `(user_id, category_id, kind)`: the database itself rules out another
+  user's category, or one of the wrong kind.
+- `@Version`: `UPDATE … WHERE version = ?` detects concurrent changes. It will drive the ETags.
+
+**Decisions and trade-offs:** [ADR 0008](adr/0008-tenancy-and-row-level-security.md): the setting is made
+in the JPA dialect, so no code path can forget it.
+
+**Gotchas hit**
+- RLS can turn indexes off: `ILIKE` isn't "leakproof", so the trigram index is unusable for the app.
+  Always run `EXPLAIN` as the role the application uses.
+- A role can't alter another role without extra rights, so the statement timeout moved to the role script.
+- A merge can turn `main` red without a code change: the scanners started reporting a critical
+  Tomcat CVE only after the PR's scans had passed.
+- Building the images locally failed because the antivirus intercepts TLS inside containers.
+  The app image was checked with a jar built on the host; CI builds the real Dockerfile.
+
+**Official docs**
+- [Row Security Policies](https://www.postgresql.org/docs/18/ddl-rowsecurity.html)
+- [CREATE POLICY](https://www.postgresql.org/docs/18/sql-createpolicy.html)
+- [Flyway — Migrations](https://documentation.red-gate.com/flyway/flyway-concepts/migrations)
+
+**Explore further**
+- Connect with `psql` as `budget_app` and select from `categories`. Then try
+  `BEGIN; SELECT set_config('app.user_id', '<a user id>', true);` and select again. What do you see after
+  `COMMIT`, and why?

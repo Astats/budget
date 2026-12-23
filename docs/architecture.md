@@ -43,7 +43,7 @@ Cross-module reactions use Spring Modulith application events (e.g. seeding cate
 ```
 Request → RequestIdFilter (X-Request-Id, MDC) → Spring Security (session, CSRF, absolute timeout)
   → RateLimitFilter (Bucket4j per user) → Controller (generated interface; Bean Validation)
-  → Service (@Transactional) → tenancy hook sets app.user_id for this transaction
+  → Service (@Transactional) → JPA dialect sets app.user_id for this transaction (ADR 0008)
   → Repository (JPA with @TenantId / JdbcClient) → PostgreSQL (RLS)
   → DTO mapping → ETag header → response   |   exceptions → ProblemDetail advice
 ```

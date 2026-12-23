@@ -1112,7 +1112,12 @@ repo and CI.
   `Problem` schema and scanned for leaks). Coverage: `shared` 100 % lines / 96.5 % branches,
   `shared.web` 99.2 % / 85.5 %, now enforced per package (≥ 90 / ≥ 80). Mutations proven caught:
   formatter, unknown-property setting, leaked exception message. ADR 0007.
-- [ ] 1.2 Database schema, Flyway and tenancy
+- [x] 1.2 Database schema, Flyway and tenancy — 2026-12-23 — V1–V5 apply to an empty Postgres 18 and re-run
+  as a no-op. `app.user_id` is set per transaction in the JPA dialect; Hibernate 7.4 `@TenantId` is the
+  second guard. 104 unit + 85 integration tests; removing `FORCE`, `@TenantId` or the setting each makes
+  tests fail. Compose stack and smoke test green locally with an app image built from a host jar (the
+  antivirus breaks TLS in image builds here). Deviations (statement timeout in the role script,
+  `import_rows.user_id`) in ADR 0008. Tomcat raised to 11.0.30 for CVE-2026-118028.
 - [ ] 1.3 Authentication, sessions and the account module
 - [ ] 1.4 Categories API
 - [ ] 1.5 Transactions API (CRUD)
@@ -1168,6 +1173,7 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-23 — ADR 0008: `app.user_id` set in `JpaDialect.beginTransaction`; audit log append-only for the app.
 - 2026-12-23 — Owner decision: 🎓 LEARN tasks removed; the agent implements every step and explains it.
 - 2026-12-17 — Plan created from IWA-2 "Option B" (server-centric rebuild). Owner choices: AWS, Spring Boot,
   progressive path Compose → ECS → Kubernetes, same product scope as IWA-2.
@@ -1188,6 +1194,11 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
+- Step 1.6: under RLS the app can't use the trigram index on `note` (`ILIKE` is not leakproof; ADR 0008).
+  Keep it and accept filtering the user's rows (38 ms for 50,000), or drop it.
+- Step 1.5 / 3.2: purging expired idempotency keys and import jobs works across users, which RLS denies
+  to `budget_app`. Options: a narrow `SECURITY DEFINER` function, a purge role, or purging per user.
+- With Spring Boot ≥ 4.2.1, remove the Tomcat constraint from `build.gradle.kts`.
 - Request body limit 64 KB (BUILD_PLAN §4.3) has no owning step: proposal — a small filter in
   `shared.web` in Step 1.4 (first JSON `POST`); the advice already maps 413 `payload-too-large`.
 - After 2026-12-24: raise `minimumReleaseAge` in `pnpm-workspace.yaml` to `10080` (7 days) and remove
