@@ -59,7 +59,7 @@ Needs JDK 25 (`JAVA_HOME`) and Docker running (integration tests and `bootTestRu
 ```powershell
 cd backend
 .\gradlew.bat check          # format, Error Prone/NullAway, SpotBugs, unit + integration tests, coverage
-.\gradlew.bat bootTestRun    # app on :8080, Actuator on :8081, Postgres in a container
+.\gradlew.bat bootTestRun    # app on :8080, Actuator on :8081, Postgres and Keycloak in containers
 .\gradlew.bat spotlessApply  # fix formatting
 ```
 
@@ -80,7 +80,8 @@ pnpm --filter frontend build
 pnpm --filter frontend format                         # Prettier
 ```
 
-Run the backend (`.\gradlew.bat bootTestRun` in `backend/`) alongside `pnpm dev` for API calls.
+Run the backend (`.\gradlew.bat bootTestRun` in `backend/`) alongside `pnpm dev` for API calls. To sign
+in, open http://localhost:5173/oauth2/authorization/keycloak and use `alice` / `alice-dev-only` (dev-only).
 
 ## API contract (`api/`) and the full check
 
@@ -106,11 +107,14 @@ Desktop running.
 
 ```powershell
 pnpm stack:up            # build images, start, wait until healthy (creates .env from .env.example)
-pnpm stack:smoke         # health, non-root, image size, §6.3 headers, API, CSRF, issuer
+pnpm stack:smoke         # health, non-root, image size, §6.3 headers, API, CSRF, sign-in redirect, issuer
 pnpm stack:scan          # Trivy: fails on fixable CRITICAL vulnerabilities
 pnpm stack:logs app      # follow one service's logs
 pnpm stack:down          # stop (keeps data); add --volumes to delete the data too
 ```
+
+Sign in at https://localhost:8443/oauth2/authorization/keycloak (the SPA gets a button in Step 2.1), then
+open https://localhost:8443/api/v1/me.
 
 | What | Where |
 |---|---|

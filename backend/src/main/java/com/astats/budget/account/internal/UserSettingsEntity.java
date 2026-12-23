@@ -46,6 +46,13 @@ class UserSettingsEntity {
         this.updatedAt = now;
     }
 
+    void replaceWith(CurrencyCode newBaseCurrency, String newLocale, String newTheme, Instant now) {
+        this.baseCurrency = newBaseCurrency.code();
+        this.locale = newLocale;
+        this.theme = newTheme;
+        this.updatedAt = now;
+    }
+
     UUID userId() {
         return userId;
     }

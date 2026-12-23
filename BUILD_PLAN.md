@@ -1118,7 +1118,12 @@ repo and CI.
   tests fail. Compose stack and smoke test green locally with an app image built from a host jar (the
   antivirus breaks TLS in image builds here). Deviations (statement timeout in the role script,
   `import_rows.user_id`) in ADR 0008. Tomcat raised to 11.0.30 for CVE-2026-118028.
-- [ ] 1.3 Authentication, sessions and the account module
+- [x] 1.3 Authentication, sessions and the account module — 2026-12-23 — Spring Security 7.2.0, Spring
+  Session JDBC 4.2.0, Bucket4j 8.23.0, testcontainers-keycloak 4.4.1 (Keycloak 26.8.3). 123 unit + 138
+  integration tests, incl. SEC-A02–A06 and A13 with real sign-ins at a Keycloak container. Smoke
+  checks, sign-in, logout and account deletion also run in an isolated Compose stack through Caddy, with
+  an app image built from a host jar (antivirus, as in 1.2); the real Dockerfile is left to CI.
+  Deviations (tokens discarded, no `id_token_hint`, no `AccountDeleted` event) in ADR 0009.
 - [ ] 1.4 Categories API
 - [ ] 1.5 Transactions API (CRUD)
 - [ ] 1.6 Transaction queries
@@ -1173,6 +1178,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-23 — ADR 0009: the session keeps only the user; access and refresh tokens are discarded; redirects
+  from `PUBLIC_BASE_URL`; Spring Session has its own transaction manager.
 - 2026-12-23 — ADR 0008: `app.user_id` set in `JpaDialect.beginTransaction`; audit log append-only for the app.
 - 2026-12-23 — Owner decision: 🎓 LEARN tasks removed; the agent implements every step and explains it.
 - 2026-12-17 — Plan created from IWA-2 "Option B" (server-centric rebuild). Owner choices: AWS, Spring Boot,
@@ -1194,6 +1201,7 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
+- Step 2.1: the SPA must handle `/?sign-in=failed` and the page `/signed-out` (return path after logout).
 - Step 1.6: under RLS the app can't use the trigram index on `note` (`ILIKE` is not leakproof; ADR 0008).
   Keep it and accept filtering the user's rows (38 ms for 50,000), or drop it.
 - Step 1.5 / 3.2: purging expired idempotency keys and import jobs works across users, which RLS denies

@@ -1,5 +1,7 @@
 package com.astats.budget;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
@@ -54,6 +56,21 @@ public final class BudgetPostgres extends PostgreSQLContainer {
                 return budgetUrl();
             }
         };
+    }
+
+    /** For checks beyond what row-level security shows the application. */
+    public int countAsSuperuser(String table, String where) {
+        try {
+            String sql = "SELECT count(*) FROM " + table + " WHERE " + where;
+            String output = execInContainer("psql", "-U", getUsername(), "-d", "budget", "-tAc", sql)
+                    .getStdout();
+            return Integer.parseInt(output.trim());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Flyway as the schema owner, like the {@code migrate} process. */

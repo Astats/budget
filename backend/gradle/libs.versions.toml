@@ -13,6 +13,10 @@ spotbugs = "4.10.5"
 findsecbugs = "1.14.0"
 jacoco = "0.8.16"
 jqwik = "1.10.2"
+bucket4j = "8.23.0"
+testcontainers-keycloak = "4.4.1"
+# The version testcontainers-keycloak declares.
+keycloak-admin-client = "26.0.13"
 # Newer than Spring Boot 4.2.0 manages (11.0.27): CVE-2026-118028. Remove with the next Boot upgrade.
 tomcat = "11.0.30"
 
@@ -41,6 +45,7 @@ flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql
 postgresql = { module = "org.postgresql:postgresql" }
 micrometer-registry-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 spring-modulith-starter-core = { module = "org.springframework.modulith:spring-modulith-starter-core" }
+bucket4j-core = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "bucket4j" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 
 # Tests
@@ -57,6 +62,8 @@ spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-te
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 openapi-request-validator-core = { module = "com.atlassian.oai:openapi-request-validator-core", version = "3.0.0" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+keycloak-admin-client = { module = "org.keycloak:keycloak-admin-client", version.ref = "keycloak-admin-client" }
+testcontainers-keycloak = { module = "com.github.dasniko:testcontainers-keycloak", version.ref = "testcontainers-keycloak" }
 jqwik = { module = "net.jqwik:jqwik", version.ref = "jqwik" }
 
 # Build tools (resolved by their Gradle plugins)

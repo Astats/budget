@@ -44,6 +44,21 @@ class CurrentUserTest {
         assertThat(currentUser.id()).isEmpty();
     }
 
+    @Test
+    @DisplayName("callAs replaces the user for the work only, whoever is signed in")
+    void callAs() {
+        UUID other = new UUID(0, 2);
+        signIn(UsernamePasswordAuthenticationToken.authenticated(principal, null, AuthorityUtils.NO_AUTHORITIES));
+
+        assertThat(currentUser.callAs(other, currentUser::requireId)).isEqualTo(other);
+        assertThatThrownBy(() -> currentUser.callAs(other, () -> {
+                    throw new IllegalStateException("work failed");
+                }))
+                .hasMessage("work failed");
+
+        assertThat(currentUser.id()).contains(id);
+    }
+
     private static void signIn(UsernamePasswordAuthenticationToken authentication) {
         SecurityContextHolder.getContext().setAuthentication(authentication);
     }

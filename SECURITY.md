@@ -18,7 +18,7 @@ Expect an acknowledgement within 7 days. This is a personal learning project wit
 |---|---|---|
 | Users' financial data (transactions, notes, categories) | PostgreSQL (RDS), exports in transit | Confidentiality and integrity of personal finances |
 | Session cookies (`__Host-SESSION`) | Browser (HttpOnly), Postgres (Spring Session) | Whoever holds one acts as the user |
-| IdP tokens (ID/access/refresh) | Server-side session only | Never reach the browser (BFF) |
+| IdP tokens | ID token: server-side session. Access and refresh tokens: discarded at sign-in (ADR 0009) | Never reach the browser (BFF) |
 | OIDC client secret | Secrets Manager / `.env` locally / External Secret | Lets an attacker impersonate the app to the IdP |
 | Database credentials | RDS-managed master secret (migrations only); app uses IAM auth tokens | Full data access |
 | AWS credentials and roles | IAM Identity Center (humans), GitHub OIDC roles (CI), task roles / Pod Identity (workloads) | Control of the infrastructure and data |
@@ -55,13 +55,13 @@ Expect an acknowledgement within 7 days. This is a personal learning project wit
 | T4 | T/I | XSS leading to data theft or actions | React escaping; banned sinks (lint); strict CSP without `unsafe-inline`/`unsafe-eval`; no third-party scripts; notes are plain text | SEC-W01, W02, W05 |
 | T5 | T | SQL injection | JPA/`JdbcClient` parameters only; allow-listed sort keys; escaped `ILIKE`; Semgrep rules | §4.3 query tests |
 | T6 | T | Mass assignment / over-posting | Generated DTOs with writable fields only; unknown properties rejected | SEC-A07 |
-| T7 | D | Resource exhaustion (huge bodies, CSVs, pages, slow queries, request floods) | Size/row/field limits, page cap, statement timeout, Bucket4j per user, WAF rate rule per IP, ECS/HPA autoscaling caps | SEC-A06, A08, C08 |
-| T8 | S | OIDC flow attacks (code interception, CSRF on login, token substitution) | Authorization Code + PKCE S256, `state`, `nonce`, full ID-token validation (iss/aud/exp/signature), exact redirect URIs registered at the IdP | SEC-A13 |
+| T7 | D | Resource exhaustion (huge bodies, CSVs, pages, slow queries, request floods) | Size/row/field limits, page cap, statement timeout, Bucket4j per user (in memory, per instance), WAF rate rule per IP, ECS/HPA autoscaling caps | SEC-A06, A08, C08 |
+| T8 | S | OIDC flow attacks (code interception, CSRF on login, token substitution) | Authorization Code + PKCE S256, `state`, `nonce`, full ID-token validation (iss/aud/exp/signature), exact redirect URIs registered at the IdP; redirects built from configuration, never from `Host` | SEC-A13 |
 | T9 | I | Sensitive data in logs, traces or URLs | Redaction tests; search term only in bodies; no query strings logged on auth paths; trace attributes exclude bodies | SEC-A09, W04 |
 | T10 | I | Information disclosure via errors | `ProblemDetail` with generic messages and codes; no stack traces/SQL | SEC-A10 |
 | T11 | T | CSV formula injection when exported files are opened in spreadsheets | Prefix escaping (bijective) on export | SEC-W10 |
 | T12 | T/D | Malicious import/restore files | Streaming parse with limits, full validation before write, single transaction, content sniffing | SEC-W11, SEC-A15, §4.5 |
-| T13 | R | User denies actions / admin can't investigate | Audit log for auth and bulk data events (no sensitive payloads); CloudTrail for infrastructure | §4.4, SEC-C12 |
+| T13 | R | User denies actions / admin can't investigate | Audit log for sign-in, failed sign-in, logout, session expiry (absolute) and account deletion, later bulk data events (no sensitive payloads); CloudTrail for infrastructure | §4.4, SEC-C12 |
 | T14 | E | Compromised CI or dependency (supply chain) | Pinned versions + lockfiles + Gradle dependency verification; Renovate with review; actions pinned by SHA; OSV/Trivy/CodeQL/Semgrep; images built only in CI; immutable ECR tags; deploy by digest; SBOMs | SEC-C10, CI gates |
 | T15 | E | Leaked AWS credentials | No long-lived keys anywhere; OIDC-federated CI roles limited by branch/environment; SSO + MFA; least-privilege task roles / Pod Identity | SEC-C04, C05, K03 |
 | T16 | I | Public exposure of infrastructure (DB, ALB, buckets) | Private subnets, internal ALB behind CloudFront VPC origin, S3 public access block + OAC, security groups referencing security groups | SEC-C01, C02, C03 |
@@ -70,16 +70,23 @@ Expect an acknowledgement within 7 days. This is a personal learning project wit
 | T19 | S | Clickjacking | `frame-ancestors 'none'` | SEC-W08 |
 | T20 | E | Container escape / lateral movement | Non-root, read-only root FS, dropped capabilities, minimal base image, NetworkPolicies (k8s), security groups (ECS) | SEC-K01, K02 |
 
-## Authentication and sessions *(planned — Step 1.3)*
+## Authentication and sessions
 
 - Backend-for-Frontend: Spring Security `oauth2Login`, Authorization Code + PKCE, confidential client.
 - IdP: Keycloak (local/E2E, dev-only users and secrets), Amazon Cognito (AWS). Brute-force protection is
   the IdP's responsibility: Keycloak brute-force detection on; Cognito — record the tier and which threat
   protection features are enabled in Step 6.3.
 - Session: Spring Session JDBC; cookie `__Host-SESSION; Secure; HttpOnly; SameSite=Lax; Path=/`; idle
-  30 min, absolute 12 h; rotation on login; RP-initiated logout.
+  30 min, absolute 12 h; rotation on login; stored in Postgres.
+- Logout ends the session and returns the IdP's logout URL. It contains no token, so Keycloak asks the
+  user to confirm.
+- Access and refresh tokens are discarded. The e-mail is kept only if the IdP says it is verified.
+- Deleting the account removes the user's data and all their sessions. An audit entry without a user remains.
+- Known limit: disabling a user at the IdP doesn't end a running session (at most 12 h).
+- Rate limit: 300 requests per minute and user, plus 10 imports/restores per hour → `429` with
+  `Retry-After`. Requests without a session are limited only at the edge (Step 6.5).
 - CSRF: `XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header (Spring Security SPA mode).
-- API calls without a session → `401 application/problem+json`; the SPA navigates to the sign-in endpoint.
+- API calls without a session → `401 application/problem+json`, never a redirect; the SPA navigates to the sign-in endpoint.
 
 ## Authorization and multi-tenancy *(planned — Steps 1.2–1.5)*
 

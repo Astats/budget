@@ -9,4 +9,6 @@ interface UserSettingsRepository extends Repository<UserSettingsEntity, UUID> {
     UserSettingsEntity save(UserSettingsEntity settings);
 
     Optional<UserSettingsEntity> findByUserId(UUID userId);
+
+    void flush();
 }

@@ -92,6 +92,36 @@ check(
 const post = await get('/api/v1/info', 'POST');
 check('POST without CSRF token → 403', post.status === 403, String(post.status));
 
+const me = await get('/api/v1/me');
+check(
+  'GET /api/v1/me without a session → 401 problem',
+  me.status === 401 && /^application\/problem\+json/.test(me.headers['content-type'] ?? ''),
+  String(me.status),
+);
+
+// Proves that the app reaches Keycloak and builds public URLs from PUBLIC_BASE_URL.
+const signIn = await get('/oauth2/authorization/keycloak');
+const authorize = new URL(signIn.headers.location ?? 'about:blank');
+check(
+  'sign-in redirects to Keycloak with PKCE and our callback URL',
+  signIn.status === 302 &&
+    authorize.href.startsWith(`${ISSUER}/`) &&
+    authorize.searchParams.get('code_challenge_method') === 'S256' &&
+    authorize.searchParams.get('redirect_uri') ===
+      'https://localhost:8443/login/oauth2/code/keycloak',
+  `${signIn.status} ${authorize.origin}${authorize.pathname}`,
+);
+const sessionCookie = (signIn.headers['set-cookie'] ?? []).find((c) =>
+  c.startsWith('__Host-SESSION='),
+);
+check(
+  'session cookie is Secure, HttpOnly, SameSite=Lax, Path=/',
+  ['Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/'].every((a) =>
+    (sessionCookie ?? '').split(/; ?/).includes(a),
+  ),
+  sessionCookie?.replace(/=[^;]*/, '=…'),
+);
+
 const actuator = await get('/actuator/health');
 check(
   'management endpoints are not proxied',

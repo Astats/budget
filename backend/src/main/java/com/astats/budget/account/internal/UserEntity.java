@@ -3,19 +3,18 @@ package com.astats.budget.account.internal;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
-import org.springframework.data.domain.Persistable;
 
-/** A person as one identity provider knows them. Not tenant-filtered: sign-in looks users up. */
+/**
+ * A person as one identity provider knows them. Not tenant-filtered: sign-in looks users up. Rows are
+ * created by {@link UserRepository#insertIfAbsent}.
+ */
 @Entity
 @Table(name = "users")
-class UserEntity implements Persistable<UUID> {
+class UserEntity {
 
     @Id
     private UUID id;
@@ -34,36 +33,11 @@ class UserEntity implements Persistable<UUID> {
 
     private Instant lastLoginAt;
 
-    /** We assign ids ourselves and there is no version, so Spring Data can't tell new from existing. */
-    @Transient
-    private boolean isNew;
-
     @SuppressWarnings("NullAway.Init") // reason: Hibernate fills the fields after calling this
     protected UserEntity() {}
 
-    UserEntity(UUID id, String issuer, String subject, Instant now) {
-        this.id = id;
-        this.issuer = issuer;
-        this.subject = subject;
-        this.createdAt = now;
-        this.lastLoginAt = now;
-        this.isNew = true;
-    }
-
-    @PostLoad
-    @PostPersist
-    void markExisting() {
-        isNew = false;
-    }
-
-    @Override
-    public UUID getId() {
+    UUID id() {
         return id;
-    }
-
-    @Override
-    public boolean isNew() {
-        return isNew;
     }
 
     String issuer() {

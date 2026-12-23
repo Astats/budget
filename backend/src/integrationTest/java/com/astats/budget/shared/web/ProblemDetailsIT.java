@@ -25,6 +25,7 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -176,10 +177,22 @@ class ProblemDetailsIT {
         "/test/problems/params?count=abc, count, invalid-type",
         "/test/problems/params,           count, required",
         "/test/problems/params?count=0,   count, too-small",
-        "/test/problems/header,           If-Match, required",
+        "/test/problems/header,           X-Test, required",
     })
     void parameterFailures(String uri, String field, String code) {
         assertValidationErrors(mvc.get().uri(uri).exchange(), List.of(Map.of("field", field, "code", code)));
+    }
+
+    @Test
+    @DisplayName("a missing If-Match is 428, as AD11 promises, and not a validation error")
+    void missingIfMatch() {
+        assertProblem(mvc.get().uri("/test/problems/if-match").exchange(), 428, "precondition-required");
+    }
+
+    @Test
+    @DisplayName("losing a race for the same version is 412")
+    void optimisticLock() {
+        assertProblem(mvc.get().uri("/test/problems/race").exchange(), 412, "precondition-failed");
     }
 
     @Test
@@ -350,8 +363,18 @@ class ProblemDetailsIT {
         }
 
         @GetMapping("/header")
-        ResponseEntity<Void> header(@RequestHeader("If-Match") String ifMatch) {
+        ResponseEntity<Void> header(@RequestHeader("X-Test") String value) {
             return ResponseEntity.noContent().build();
+        }
+
+        @GetMapping("/if-match")
+        ResponseEntity<Void> ifMatch(@RequestHeader("If-Match") String ifMatch) {
+            return ResponseEntity.noContent().build();
+        }
+
+        @GetMapping("/race")
+        ResponseEntity<Void> race() {
+            throw new OptimisticLockingFailureException("Row was updated by another transaction");
         }
 
         @GetMapping("/json")

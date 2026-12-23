@@ -60,6 +60,11 @@ RUN ["java", "-cp", "/training", "RunWithCleanEnvironment", \
      "-Dspring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect", \
      "-Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false", \
      "-Dspring.jpa.hibernate.ddl-auto=none", \
+     "-DPUBLIC_BASE_URL=https://training.invalid", \
+     "-DOIDC_REGISTRATION_ID=training", \
+     "-DOIDC_ISSUER_URI=https://training.invalid", \
+     "-DOIDC_CLIENT_ID=training", \
+     "-DOIDC_CLIENT_SECRET=training", \
      "-Dlogging.level.org.springframework.jdbc.support.SQLErrorCodesFactory=error", \
      "-jar", "app.jar"]
 

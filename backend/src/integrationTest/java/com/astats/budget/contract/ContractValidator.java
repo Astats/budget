@@ -36,6 +36,16 @@ public final class ContractValidator {
                 .isEmpty();
     }
 
+    /** For requests that break the contract on purpose: only the response has to match it. */
+    public static void assertResponseMatchesContract(EntityExchangeResult<?> exchange) {
+        Request.Method method = Request.Method.valueOf(exchange.getMethod().name());
+        ValidationReport report =
+                VALIDATOR.validateResponse(exchange.getUrl().getRawPath(), method, toResponse(exchange));
+        assertThat(report.getMessages())
+                .as("contract violations in the response to %s %s", exchange.getMethod(), exchange.getUrl())
+                .isEmpty();
+    }
+
     /**
      * Asserts that {@code body} is a valid {@code Problem} (schema {@code components.schemas.Problem}),
      * by validating it as the documented problem response {@code 429} of {@code GET /api/v1/info}.
