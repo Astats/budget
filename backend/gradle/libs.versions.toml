@@ -13,10 +13,15 @@ spotbugs = "4.10.5"
 findsecbugs = "1.14.0"
 jacoco = "0.8.16"
 jqwik = "1.10.2"
+# Newer than Spring Boot 4.2.0 manages (11.0.27): CVE-2026-118028. Remove with the next Boot upgrade.
+tomcat = "11.0.30"
 
 [libraries]
 # Constraints only (never declared directly): lift vulnerable transitive versions (see build.gradle.kts).
 guava = { module = "com.google.guava:guava", version = "33.8.0-jre" }
+tomcat-embed-core = { module = "org.apache.tomcat.embed:tomcat-embed-core", version.ref = "tomcat" }
+tomcat-embed-el = { module = "org.apache.tomcat.embed:tomcat-embed-el", version.ref = "tomcat" }
+tomcat-embed-websocket = { module = "org.apache.tomcat.embed:tomcat-embed-websocket", version.ref = "tomcat" }
 handlebars = { module = "com.github.jknack:handlebars", version = "4.5.2" }
 
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
