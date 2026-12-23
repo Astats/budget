@@ -1112,10 +1112,18 @@ repo and CI.
   0 findings; web 0 CRITICAL, 23 HIGH (busybox/OpenSSL/Caddy's Go libraries, fixed by base bumps).
   Fixed from Step 0.2: `migrate` failed on web-only security beans (`MigrateModeIT`), and
   `verification-metadata.xml` lacked checksums that only an empty Gradle cache needs. ADR 0005.
-- [ ] 0.6 CI pipeline
+- [x] 0.6 CI pipeline — 2026-12-21 — PR #5 merged; CI green on GitHub on `main` (run 50793114221: pnpm check
+  3m13s, image amd64 5m20s / arm64 6m02s incl. Trivy + Compose smoke, gitleaks, OSV-Scanner, Semgrep,
+  Trivy fs) and CodeQL green; `actionlint` clean. Pinned actions by SHA, scanners by image digest,
+  Renovate config. ADR 0006.
 
 ### Phase 1 — Backend core API
-- [ ] 1.1 Shared domain primitives
+- [x] 1.1 Shared domain primitives — 2026-12-21 — jqwik 1.10.2 (runs on JUnit Platform 6.1.3); UUIDv7 via
+  Hibernate 7.4's `UuidVersion7Strategy` (no new dependency). 100 unit tests (incl. 2 jqwik properties ×
+  1,000 tries, JPY/EUR/KWD) + 29 problem-details slice tests (each body validated against the contract
+  `Problem` schema and scanned for leaks). Coverage: `shared` 100 % lines / 96.5 % branches,
+  `shared.web` 99.2 % / 85.5 %, now enforced per package (≥ 90 / ≥ 80). Mutations proven caught:
+  formatter, unknown-property setting, leaked exception message. ADR 0007.
 - [ ] 1.2 Database schema, Flyway and tenancy
 - [ ] 1.3 Authentication, sessions and the account module
 - [ ] 1.4 Categories API
@@ -1184,11 +1192,15 @@ repo and CI.
 - 2026-12-20 — ADR 0005: distroless + jlink runtime, AOT cache trained in the image build, Java
   healthcheck class, `keycloak.localhost` issuer, smoke test inside the Compose network. Owner decision:
   the 250 MB image budget applies to the **compressed** size (keeps the AOT cache).
+- 2026-12-21 — ADR 0007: sealed `DomainException` mapped in `shared.web`, codes from a status table, no
+  `detail`, request id always generated, UUIDv7 from Hibernate behind `IdGenerator`.
 - 2026-12-20 — ADR 0006: scanners run from their own pinned images, arm64 built natively on `main`,
   gates: fixable CRITICAL for images and fixable HIGH/CRITICAL for the repository; Renovate (7-day
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
+- Request body limit 64 KB (BUILD_PLAN §4.3) has no owning step: proposal — a small filter in
+  `shared.web` in Step 1.4 (first JSON `POST`); the advice already maps 413 `payload-too-large`.
 - After 2026-12-24: raise `minimumReleaseAge` in `pnpm-workspace.yaml` to `10080` (7 days) and remove
   the `--exclude-rule ...pnpm-minimum-release-age` from the Semgrep job in `ci.yml` (ADR 0006).
 - First Renovate Gradle PR: confirm it updates `gradle/verification-metadata.xml`; if not, add a

@@ -1,0 +1,51 @@
+package com.astats.budget.shared.web;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.MDC;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Gives every request an id: in the {@code X-Request-Id} response header, in every log line (MDC
+ * {@code requestId}) and in problem-details bodies, so a user's error report leads to the logs.
+ *
+ * <p>The id is always generated here. An incoming {@code X-Request-Id} is ignored: it is attacker
+ * controlled and could forge log correlation or inject text into logs (trace propagation across
+ * services is OpenTelemetry's job, Step 4.1).
+ */
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE) // before Spring Security, so its responses carry the id too
+public class RequestIdFilter extends OncePerRequestFilter {
+
+    public static final String HEADER = "X-Request-Id";
+    public static final String MDC_KEY = "requestId";
+    static final String ATTRIBUTE = RequestIdFilter.class.getName() + ".id";
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String id = UUID.randomUUID().toString();
+        request.setAttribute(ATTRIBUTE, id);
+        response.setHeader(HEADER, id);
+        MDC.put(MDC_KEY, id);
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            // Virtual threads are not pooled, but servlet containers may reuse platform threads.
+            MDC.remove(MDC_KEY);
+        }
+    }
+
+    /** The id of the current request, or null outside a filtered request (e.g. some unit tests). */
+    static @Nullable String requestId(HttpServletRequest request) {
+        return request.getAttribute(ATTRIBUTE) instanceof String id ? id : null;
+    }
+}

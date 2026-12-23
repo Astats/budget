@@ -318,3 +318,51 @@ OSV-Scanner, Semgrep, Trivy fs), `codeql.yml`, and `renovate.json`.
 **Explore further**
 - Open a PR that adds a fake AWS key to a test file: which job fails first, and what does GitHub's own
   push protection do before CI even runs?
+
+## Step 1.1 — Shared domain primitives (2026-12-21)
+
+**What was built:** the `shared` kernel: `AmountMinor`, `CurrencyCode`, `MoneyParser`/`MoneyFormatter`,
+`MoneyTotal`, `Kind`, `DateRange`, the `DomainException` family, `IdGenerator` (UUIDv7) and a `Clock`
+bean; in `shared.web` the `RequestIdFilter` and `ProblemDetailsAdvice`; strict Jackson settings.
+
+**Concepts used**
+- RFC 9457 problem details: one JSON shape for every error. Spring's `ProblemDetail` plus
+  extension properties (`code`, `requestId`, `errors`); `ResponseEntityExceptionHandler` funnels all
+  of Spring MVC's exceptions through `handleExceptionInternal`, where we replace its body
+  (`shared/web/ProblemDetailsAdvice.java`).
+- Sealed classes plus pattern-matching `switch`: the advice maps each `DomainException` subclass to
+  a status, and the compiler fails if a subclass is ever left out.
+- Property-based testing with jqwik: `MoneyProperties` states "parse(format(n)) == n" and "format(parse(x))
+  is canonical", generates 1,000 cases each, and shrinks a failure to the smallest example. A planted
+  bug (`stripTrailingZeros`) was shrunk to `"1"` EUR → `"1"` instead of `"1.00"`.
+- UUIDv7 (RFC 9562): 48-bit millisecond timestamp first, so new ids sort after old ones and B-tree
+  inserts stay at the right edge of the index; the rest is random, so ids are not guessable.
+- MDC (Mapped Diagnostic Context): per-thread key/values that the log pattern prints. The filter puts
+  `requestId` there and removes it in `finally`.
+- `BigDecimal` scale: `new BigDecimal("1.50").scale()` is 2. That is how "too many decimals" is
+  checked exactly, without floating point.
+
+**Decisions and trade-offs:** [ADR 0007](adr/0007-shared-kernel-and-problem-details.md), mainly codes
+from an explicit status table (not reason phrases), no `detail`, and the request id always generated.
+
+**Gotchas hit**
+- FindSecBugs flagged the decimal and kebab-case regexes as ReDoS candidates. They were linear, but a
+  plain character scan was just as short, so the regexes went.
+- HTTP 413's reason phrase is "Content Too Large" (RFC 9110), so codes derived from phrases would
+  have drifted. That was the reason for the status table.
+- `@CsvSource` with values like `12,34` needs another delimiter (`|`).
+- jqwik's `filter` on a rare condition (multiples of 1000) would exhaust its tries; generate the
+  values you want directly (`k * unit`).
+- A new test dependency needs both `dependencies --write-locks` and
+  `--write-verification-metadata sha256`; writing locks during a failing build saves nothing.
+
+**Official docs**
+- [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
+- [Spring — Error responses](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html)
+- [jqwik user guide](https://jqwik.net/docs/current/user-guide.html)
+- [RFC 9562 — UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7)
+
+**Explore further**
+- Remove `fail-on-unknown-properties: true` from `application.yaml` and run `ProblemDetailsIT`:
+  which test fails, and which attack (OWASP API3, mass assignment) does that setting stop once
+  real DTOs exist?
