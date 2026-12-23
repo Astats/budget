@@ -99,14 +99,29 @@ class CategoryEntity {
         return deletedAt;
     }
 
-    void rename(String newName, Instant now) {
+    void change(String newName, String newColor, String newIcon, Instant now) {
         this.name = newName;
+        this.color = newColor;
+        this.icon = newIcon;
         this.updatedAt = now;
+    }
+
+    /** Leaves the version alone if the position is the same. */
+    void moveTo(int position, Instant now) {
+        if (sortOrder != position) {
+            this.sortOrder = position;
+            this.updatedAt = now;
+        }
     }
 
     /** Soft delete: the row stays, and every normal query skips it (BUILD_PLAN §4.2). */
     void delete(Instant now) {
         this.deletedAt = now;
+        this.updatedAt = now;
+    }
+
+    void restore(Instant now) {
+        this.deletedAt = null;
         this.updatedAt = now;
     }
 }

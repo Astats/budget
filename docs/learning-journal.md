@@ -455,3 +455,41 @@ refresh tokens are thrown away, because nothing needs them.
 **Explore further**
 - Sign in, then disable the user in the Keycloak admin console and reload `/api/v1/me`. Why does it still
   work, for how long, and what would back-channel logout change?
+
+## Step 1.4 — Categories API (2026-12-23)
+
+**What was built:** the endpoints to list, create, change, delete, restore, reorder and reassign categories, a
+64 KB limit for request bodies, and a test matrix that tries every id-taking endpoint as another user.
+
+**Concepts used**
+- Dependency inversion: `category` declares the interface `CategoryUsage`, and `transaction` implements
+  it. The call goes one way while the code dependency goes the other, so there is no module cycle.
+- Advisory lock: a Postgres lock on a number you choose instead of on a row. It suits rules over a set of
+  rows, such as "at most 200" (`CategoryRepository.lockAll`).
+- Check-then-act race: two requests both see 199 categories and both insert. A check is only worth
+  something if nothing can change before the commit.
+- BOLA (Broken Object Level Authorization): using somebody else's id. `ObjectLevelAuthorizationIT` fails
+  if the contract gains an operation with an id that the matrix doesn't cover.
+- Merge patch: absent means "leave it", `null` means "remove it" (RFC 7396). Java objects show both as null.
+- Soft delete with a partial unique index: `WHERE deleted_at IS NULL` frees the name of a deleted row.
+- Chunked transfer: a request without `Content-Length`, so a size limit has to count bytes as they arrive.
+
+**Decisions and trade-offs:** [ADR 0010](adr/0010-category-rules-across-modules-and-rows.md).
+
+**Gotchas hit**
+- A security matrix can pass because its requests are simply wrong. Each one is therefore also sent by the
+  owner, where it must succeed.
+- `uniqueItems` in the contract makes the generator use a `Set`, which drops duplicates silently. The
+  order's ids stay a list, and the service rejects duplicates.
+- A NUL character in a name is valid JSON, but Postgres can't store it. The contract's pattern excludes
+  control characters.
+- `@WebMvcTest` loads every filter but not the beans a filter needs; import those in the test.
+
+**Official docs**
+- [PostgreSQL — Advisory locks](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS)
+- [RFC 7396 — JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396)
+- [OWASP API1:2023 — BOLA](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/)
+
+**Explore further**
+- Remove `categories.lockAll(userId)` from `CategoryService.lock()` and run `CategoryApiIT`. Which tests fail,
+  with which status, and why does the duplicate name still not get into the database?
