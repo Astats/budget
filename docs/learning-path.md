@@ -1,14 +1,11 @@
 # Learning path
 
 > For the owner. You already know Java; this project is designed so each phase adds a layer of
-> cloud-native skills on top of that. The agent builds, explains and reviews; the 🎓 LEARN tasks are the
-> ones worth doing with your own hands. Say "do it for me" to any of them if you prefer to read the result.
+> cloud-native skills on top of that. The agent builds each step and explains it.
 
 ## How to use the agent as a tutor
 
 - Before a step: *"Explain what Step 6.4 will teach me and which concepts I should read about first."*
-- During a 🎓 task: *"Give me the goal and acceptance criteria only, no solution."* Then: *"Review my
-  attempt against the DoD."*
 - After a step: read its entry in [learning-journal.md](learning-journal.md) and try its "Explore further"
   question.
 - Anytime: *"Draw the request path for a CSV import on AWS, from the browser to the database."*
@@ -20,7 +17,6 @@
 catalogs, JVM test suites, dependency locking and verification (supply chain), static analysis with Error
 Prone + NullAway (JSpecify null safety), contract-first API design with OpenAPI 3.1, multi-stage Docker
 images, Compose networking, GitHub Actions basics.
-**🎓 Tasks:** `build.gradle.kts` (0.2); the first OpenAPI schemas (0.4); Dockerfile + compose file (0.5).
 **Read:** Spring Boot 4 reference "Upgrading/what's new", Gradle "Version catalogs" and "JVM Test Suite
 plugin", OpenAPI 3.1 specification overview, Docker "Multi-stage builds", Compose file reference.
 
@@ -30,7 +26,6 @@ partitioned multi-tenancy (`@TenantId`), Flyway with separate owner/app roles, O
 client side (BFF pattern, PKCE, sessions, CSRF for SPAs), Spring Session JDBC, RFC 9457 problem details,
 HTTP concurrency control (ETag/If-Match/412/428), idempotency keys, JSON Merge Patch, property-based testing
 (jqwik), Testcontainers.
-**🎓 Tasks:** `V5__rls.sql` and its tests (1.2).
 **Read:** Spring Modulith reference, PostgreSQL "Row Security Policies", Hibernate "Multitenancy",
 Spring Security "OAuth2 Login" and "CSRF — Single-Page Applications", IETF "OAuth 2.0 for Browser-Based
 Applications" (BFF section), RFC 9457, RFC 9110 (conditional requests), RFC 7396 (merge patch).
@@ -50,7 +45,6 @@ staged imports with all-or-nothing commits, file-format versioning, CSV injectio
 **You will learn:** the three pillars of observability (logs, metrics, traces) with OpenTelemetry,
 Prometheus and Grafana; PromQL; graceful shutdown and probes; connection pools with virtual threads; load
 testing with Gatling; reading `EXPLAIN ANALYZE`; DAST with OWASP ZAP.
-**🎓 Tasks:** the Grafana dashboard and two PromQL queries (4.1).
 **Read:** Spring Boot "Observability" and "Structured logging", OpenTelemetry Java docs, Prometheus
 "Querying basics", Gatling Java DSL docs, PostgreSQL "Using EXPLAIN".
 
@@ -59,7 +53,6 @@ testing with Gatling; reading `EXPLAIN ANALYZE`; DAST with OWASP ZAP.
 anomaly detection, tagging), IAM policy language and trust policies, federated CI access with GitHub OIDC,
 Terraform fundamentals (providers, state, locking, modules, plan/apply discipline), VPC design (subnets,
 route tables, internet gateway, security groups, endpoints, flow logs), CloudTrail and KMS.
-**🎓 Tasks:** the GitHub OIDC trust policy (5.2).
 **Read:** AWS Well-Architected (security and cost pillars), IAM User Guide "Policies and permissions" and
 "Roles terms and concepts", GitHub "Configuring OpenID Connect in AWS", Terraform tutorials "Get started —
 AWS" and "S3 backend", Amazon VPC User Guide "How Amazon VPC works".
@@ -71,7 +64,6 @@ deployment circuit breaker, ECS Exec), Fargate on Graviton, load balancers and t
 operations (parameter groups, IAM auth, backups, PITR, Performance Insights), Cognito user pools, Secrets
 Manager, CloudWatch (logs, metrics, alarms, dashboards, Logs Insights), X-Ray / ADOT, blue/green and
 rolling deployments, runbooks and restore drills.
-**🎓 Tasks:** connect to RDS with an IAM token via ECS Exec (6.2); run the restore drill (6.7).
 **Read:** Amazon ECS Developer Guide (task IAM roles, deployment types), Amazon CloudFront Developer Guide
 (VPC origins, response headers policies), Amazon RDS "IAM database authentication" and "Point-in-time
 recovery", Amazon Cognito "User pool managed login", AWS Advanced JDBC Wrapper docs.
@@ -82,7 +74,6 @@ Job, HPA, PDB, NetworkPolicy, ServiceAccount), probes and resource management, P
 and hooks, GitOps with Argo CD, EKS specifics (managed node groups, add-ons, access entries, Pod Identity,
 AWS Load Balancer Controller, External Secrets), cluster operations (upgrades, drains, autoscaling), and
 an honest ECS-vs-EKS comparison.
-**🎓 Tasks:** the Deployment and Service templates (7.1).
 **Read:** Kubernetes docs "Concepts" (Workloads, Services, Configuration, Security), Helm "Chart template
 guide", Argo CD "Getting started" and "Sync waves", Amazon EKS User Guide and the EKS Best Practices Guide.
 

@@ -2,7 +2,7 @@
 
 > **Audience:** an autonomous AI coding agent (Claude Code or similar) building this project step by step.
 > **Owner:** the human user, an experienced Java developer learning cloud, containers and Kubernetes.
-> Ask them when a step is marked 🧑 HUMAN, offer them the 🎓 LEARN tasks, and ask when you are blocked.
+> Ask them when a step is marked 🧑 HUMAN and when you are blocked.
 > **Source of truth:** this file. If something here conflicts with your own preference, follow this file.
 > If something here is technically impossible or outdated, stop, explain why, propose an alternative, and
 > wait for approval. Companion files: [TEST_PLAN.md](TEST_PLAN.md), [SECURITY.md](SECURITY.md),
@@ -52,8 +52,8 @@
 11. **AWS spending needs the human.** `terraform plan` is always allowed. `terraform apply`/`destroy`
     against AWS, `aws` CLI calls that create or change billable resources, and enabling CD to AWS happen
     **only after the human says so in the current session**. Follow [§7](#7-aws-cost-guardrails).
-12. **Teaching mode.** Explain new concepts briefly before using them; offer 🎓 LEARN tasks to the human
-    first; append to [docs/learning-journal.md](docs/learning-journal.md) after every step (see
+12. **Teaching mode.** Explain new concepts briefly before using them; append to
+    [docs/learning-journal.md](docs/learning-journal.md) after every step (see
     [AGENTS.md](AGENTS.md#teaching-mode-this-projects-purpose)).
 13. **Decisions get an ADR.** Any decision not already fixed in §2 (a library swap, a deviation from a
     step, a trade-off the step leaves open) gets a short record in `docs/adr/NNNN-title.md` (template in
@@ -65,7 +65,7 @@
     tracker with what is needed, and move on only to later steps that don't depend on it.
 
 Markers used in steps: 🧑 **HUMAN** = only the owner can do it (accounts, money, approvals).
-🎓 **LEARN** = the owner may want to do this part themselves; offer it first. 💰 = creates AWS cost.
+💰 = creates AWS cost.
 
 ---
 
@@ -507,8 +507,6 @@ installed (`java -version`, `node -v`, `docker version` recorded in the tracker)
 - One Spring Modulith verification test (`ApplicationModules.verify()`), one trivial unit test.
 - Actuator: `health` with `liveness`/`readiness` groups, `info`, `prometheus`; on a separate management
   port (`8081`) that is never exposed publicly.
-- 🎓 **LEARN:** the owner may write `build.gradle.kts` themselves (Gradle Kotlin DSL, version catalog,
-  test suites). Offer it.
 
 **DoD:** `.\gradlew.bat check` passes; `.\gradlew.bat bootRun` starts (with a Testcontainers
 `@ServiceConnection`-based `TestBudgetApplication` for local runs without Compose) and
@@ -543,7 +541,6 @@ fixture with `innerHTML` fails ESLint (self-test in the test suite, like IWA-2 `
   `ApiError`, handles 401 → sign-in redirect).
 - `scripts/check.mjs` (root `pnpm check`) and `scripts/codegen-drift.mjs` (regenerates and fails if
   anything that is committed differs — e.g. a bundled spec used by ZAP).
-- 🎓 **LEARN:** the owner writes the first schemas and the `/info` operation in `openapi.yaml`.
 
 **DoD:** `pnpm check` passes; `GET /api/v1/info` works through the Vite proxy; an integration test
 validates the response against the contract; changing a property name in the spec without updating the
@@ -569,8 +566,6 @@ controller fails the build.
   [docs/architecture.md §6.1](docs/architecture.md#61-local-docker-compose--phase-04)) and document it.
 - `.env.example` with every variable (dev defaults only); real `.env` git-ignored.
 - Root scripts: `pnpm stack:up`, `pnpm stack:down`, `pnpm stack:logs`.
-- 🎓 **LEARN:** the owner writes the Dockerfile and compose file first; the agent reviews (layering,
-  non-root, digest pinning, healthchecks, `depends_on` conditions).
 
 **DoD:** `pnpm stack:up` on a clean machine brings everything up; `https://localhost:8443/api/v1/info`
 answers through Caddy with all §6.3 headers; the image runs as non-root (`docker inspect`), is < 250 MB
@@ -628,7 +623,6 @@ EUR (2), KWD (3); boundary amounts; problem-detail tests for each error type (no
   ADR). Requests without a user cannot reach user-owned tables.
 - JPA entities + Spring Data repositories for `users`, `user_settings`, `categories`, `transactions`
   (entities package-private to their modules).
-- 🎓 **LEARN:** the owner writes `V5__rls.sql` and the RLS tests.
 
 **DoD:** integration tests on Testcontainers Postgres 18 (roles created as in Compose): migrations apply on
 an empty DB and are idempotent; a raw query as `budget_app` without `app.user_id` returns no rows; user A
@@ -814,9 +808,7 @@ bounded tag cardinality (URI templates, not raw paths); custom metrics (`budget.
 `budget.import.duration`, `budget.login.success/failure`); OpenTelemetry tracing (HTTP, JDBC,
 outgoing calls to the IdP) exported via OTLP. Add an **observability profile** to Compose: OpenTelemetry
 Collector → Jaeger (traces) and Prometheus + Grafana (metrics) with one provisioned dashboard (RED per
-endpoint, JVM, Hikari pool, DB timings).
-- 🎓 **LEARN:** the owner builds the Grafana dashboard and writes two PromQL queries (p95 latency per
-  endpoint; 5xx rate).
+endpoint incl. p95 latency and 5xx rate, JVM, Hikari pool, DB timings).
 **DoD:** a request's trace shows controller → service → SQL spans in Jaeger; the dashboard shows RED
 metrics under load; the log-redaction test passes.
 
@@ -878,12 +870,12 @@ with the SSO profile.
   then migrated into the bucket it creates): S3 state bucket (versioning, KMS, public access block,
   TLS-only policy), KMS key for state, **GitHub OIDC identity provider**, IAM roles
   `github-plan` (read-only + state access; trusted for PRs of this repo) and `github-deploy-staging` /
-  `github-deploy-prod` (trusted only for `main` / the matching GitHub environment; permissions scoped to
-  this project's resources by tag and name prefix). Document why each permission exists.
+  `github-deploy-prod` (trusted only for `main` / the matching GitHub environment, with trust-policy
+  conditions on `aud` and `sub`; permissions scoped to this project's resources by tag and name prefix).
+  Document why each permission exists.
 - Provider/version pinning, default tags (§7.5), `backend "s3"` with `use_lockfile = true`.
 - `.github/workflows/infra-plan.yml`: on PRs touching `infra/terraform`, `fmt`/`validate`/`tflint`/
   `trivy config`/`plan` for staging, plan posted as a PR comment (no secrets in output). Optional Infracost.
-- 🎓 **LEARN:** the owner writes the GitHub OIDC trust policy (conditions on `aud` and `sub`).
 **DoD:** human applied bootstrap; a PR shows a staging plan produced by the `github-plan` role; a test
 assumes the deploy role from a non-`main` ref and is **denied** (documented).
 
@@ -915,8 +907,6 @@ parameter group (`rds.force_ssl=1`, `log_min_duration_statement`, `pg_stat_state
 7 days, Performance Insights (free tier), deletion protection on prod only. **IAM database
 authentication**: the migration creates `budget_app` with `GRANT rds_iam` (no password); the app uses the
 AWS Advanced JDBC Wrapper IAM plugin (profile `aws`); the migrate task uses the master secret.
-- 🎓 **LEARN:** the owner connects with `psql` through ECS Exec (no bastion) and explores
-  `pg_stat_statements`.
 **DoD:** a migrate task run (Step 6.4 wiring may be needed first — if so, verify here with a one-off task
 definition) creates the schema; the app role logs in with an IAM token and cannot run DDL or bypass RLS.
 
@@ -979,7 +969,6 @@ restore RDS to a point in time into a new instance, point a temporary migrate/ap
 destroy (documented with timings). `docs/operations.md` runbook: deploy, rollback, scale, pause/destroy
 (§7.4), rotate secrets, restore drill, incident checklist. Load test staging with Gatling at a small,
 cost-safe rate and compare with local numbers.
-- 🎓 **LEARN:** the owner runs the restore drill following the runbook.
 **DoD:** alarms fire in a controlled test (e.g. a temporary low threshold) and reach e-mail; restore drill
 recorded; runbook reviewed by the human.
 
@@ -1002,7 +991,6 @@ references (plain Secret locally; External Secrets on EKS), HPA, PodDisruptionBu
 (default deny; app → Postgres and IdP egress only), ServiceAccount. Values per environment
 (`values-kind.yaml`, `values-eks.yaml`). Local kind cluster script with Postgres and Keycloak as simple
 in-cluster deployments (dev only).
-- 🎓 **LEARN:** the owner writes the Deployment and Service templates first.
 **DoD:** `helm lint`, `helm-unittest`, `kubeconform` pass in CI; the app runs on kind; the E2E smoke suite
 passes against the kind ingress; a rolling update keeps the app available (Gatling during
 `helm upgrade`, no 5xx).
@@ -1180,6 +1168,7 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-23 — Owner decision: 🎓 LEARN tasks removed; the agent implements every step and explains it.
 - 2026-12-17 — Plan created from IWA-2 "Option B" (server-centric rebuild). Owner choices: AWS, Spring Boot,
   progressive path Compose → ECS → Kubernetes, same product scope as IWA-2.
 - 2026-12-17 — ADR 0002: Gradle platforms (no dependency-management plugin), JVM test suites,
