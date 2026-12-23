@@ -1,19 +1,27 @@
 package com.astats.budget;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.astats.budget.account.internal.SignInService;
 import com.astats.budget.account.internal.SignInService.Identity;
 import com.astats.budget.account.security.SignedInUser;
+import com.astats.budget.contract.ContractValidator;
+import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
@@ -27,7 +35,36 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 public class TestSessions {
 
     public static final String SESSION_COOKIE = "__Host-SESSION";
-    private static final String CSRF_TOKEN = "6c1f7a0e-2f0b-4c57-9a53-0d2a5f0f3f11";
+    public static final String CSRF_TOKEN = "6c1f7a0e-2f0b-4c57-9a53-0d2a5f0f3f11";
+
+    private static final MediaType MERGE_PATCH = MediaType.valueOf("application/merge-patch+json");
+
+    public record Reply(int status, HttpHeaders headers, String body) {
+
+        /** The string at a JSON path, e.g. {@code $.name}. */
+        public String text(String path) {
+            return JsonPath.read(body, path);
+        }
+
+        public int number(String path) {
+            return JsonPath.<Integer>read(body, path);
+        }
+
+        public List<String> texts(String path) {
+            return JsonPath.read(body, path);
+        }
+
+        /** Fails with the body if the status is another one. */
+        public Reply expect(int expected) {
+            assertThat(status).as(body).isEqualTo(expected);
+            return this;
+        }
+
+        public void expectProblem(int expected, String code) {
+            expect(expected);
+            assertThat(text("$.code")).isEqualTo(code);
+        }
+    }
 
     @Bean
     @Primary
@@ -54,6 +91,7 @@ public class TestSessions {
         public RestTestClient.RequestBodySpec requestWithoutCsrf(HttpMethod method, String path) {
             RestTestClient.RequestBodySpec request = RestTestClient.bindToServer()
                     .baseUrl("http://localhost:" + port)
+                    .entityExchangeResultConsumer(ContractValidator::assertFollowsContract)
                     .build()
                     .method(method)
                     .uri(path);
@@ -62,6 +100,23 @@ public class TestSessions {
 
         public RestTestClient.RequestBodySpec get(String path) {
             return request(HttpMethod.GET, path);
+        }
+
+        /** Sends a whole request; {@code ifMatch} and {@code json} may be null. */
+        public Reply send(HttpMethod method, String path, String ifMatch, String json) {
+            RestTestClient.RequestBodySpec request = request(method, path);
+            if (ifMatch != null) {
+                request.header(HttpHeaders.IF_MATCH, ifMatch);
+            }
+            if (json != null) {
+                request.contentType(method.equals(HttpMethod.PATCH) ? MERGE_PATCH : MediaType.APPLICATION_JSON)
+                        .body(json);
+            }
+            var result = request.exchange().expectBody(String.class).returnResult();
+            return new Reply(
+                    result.getStatus().value(),
+                    result.getResponseHeaders(),
+                    Objects.requireNonNullElse(result.getResponseBody(), ""));
         }
 
         /** The id in the {@code spring_session} table. */

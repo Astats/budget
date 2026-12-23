@@ -121,7 +121,7 @@ class CategoryRepositoryIT {
             categories
                     .findByIdAndUserIdAndDeletedAtIsNull(id, alice)
                     .orElseThrow()
-                    .rename("Groceries", NOW);
+                    .change("Groceries", "#112233", "tag", NOW);
             return true;
         });
 
@@ -147,8 +147,7 @@ class CategoryRepositoryIT {
 
         assertThat(users.as(alice, () -> categories.findByIdAndUserIdAndDeletedAtIsNull(id, alice)))
                 .isEmpty();
-        assertThat(users.as(alice, () -> categories.findByUserIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(alice)))
-                .isEmpty();
+        assertThat(users.as(alice, () -> categories.list(alice, false))).isEmpty();
         assertThat(users.as(
                         alice,
                         () -> entityManager.find(CategoryEntity.class, id).deletedAt()))
@@ -163,7 +162,7 @@ class CategoryRepositoryIT {
         save(alice, "Food", 1);
         save(bob, "Other", 0);
 
-        assertThat(users.as(alice, () -> categories.findByUserIdAndDeletedAtIsNullOrderBySortOrderAscNameAsc(alice)))
+        assertThat(users.as(alice, () -> categories.list(alice, false)))
                 .extracting(CategoryEntity::name)
                 .containsExactly("Housing", "Food", "Transport");
     }

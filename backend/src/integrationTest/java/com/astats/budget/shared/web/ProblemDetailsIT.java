@@ -52,7 +52,7 @@ import tools.jackson.databind.json.JsonMapper;
  * raw body never contains stack traces, exception class names, SQL or the client's input.
  */
 @WebMvcTest(controllers = ProblemDetailsIT.ProblemTestController.class)
-@Import(ProblemDetailsIT.ProblemTestController.class)
+@Import({ProblemDetailsIT.ProblemTestController.class, ProblemWriter.class})
 @WithMockUser
 class ProblemDetailsIT {
 

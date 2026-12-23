@@ -36,6 +36,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.InvalidNullException;
 import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.exc.ValueInstantiationException;
@@ -190,6 +191,8 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         }
         switch (jackson) {
             case UnrecognizedPropertyException e -> errors.add(fieldError(path, "unknown-property"));
+            // No property of the contract may be null, so null is as good as missing.
+            case InvalidNullException e -> errors.add(fieldError(path, "required"));
             case MismatchedInputException e -> errors.add(fieldError(path, "invalid-type"));
             // A string that is none of an enum's values: the generated fromValue() method rejects it.
             case ValueInstantiationException e -> errors.add(fieldError(path, "invalid"));

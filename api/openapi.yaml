@@ -32,6 +32,10 @@ tags:
       `/oauth2/authorization/{registrationId}`.
   - name: account
     description: The signed-in user, their settings, and deleting the account.
+  - name: categories
+    description: >-
+      The user's income and expense categories. An id that doesn't exist and one that belongs to
+      another user give the same answer.
 
 # Default for every operation: a signed-in session. Public operations override with `security: []`;
 # unsafe operations list `session` and `csrf` together.
@@ -150,6 +154,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '412':
           $ref: '#/components/responses/PreconditionFailed'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '422':
@@ -189,8 +195,323 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/categories:
+    get:
+      tags: [categories]
+      operationId: listCategories
+      summary: All categories
+      description: Ordered by kind, then in the user's order. Not paged; there are at most 200 active ones.
+      parameters:
+        - name: includeDeleted
+          in: query
+          required: false
+          description: Also return deleted categories (with `deletedAt`).
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The categories.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags: [categories]
+      operationId: createCategory
+      summary: Create a category
+      description: It becomes the last one of its kind.
+      security:
+        - session: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryCreate'
+      responses:
+        '201':
+          description: The new category.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`category-name-taken`: another category of this kind has the name, ignoring case.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: '`too-many-categories`: the user already has 200 categories.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/categories/order:
+    put:
+      tags: [categories]
+      operationId: reorderCategories
+      summary: Set the order of all categories of a kind
+      security:
+        - session: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryOrder'
+      responses:
+        '204':
+          description: The new order is stored.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: '`category-order-mismatch`: `ids` is not exactly the set of categories of this kind.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/categories/{categoryId}:
+    parameters:
+      - $ref: '#/components/parameters/CategoryId'
+    get:
+      tags: [categories]
+      operationId: getCategory
+      summary: One category
+      responses:
+        '200':
+          description: The category.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags: [categories]
+      operationId: updateCategory
+      summary: Change name, colour or icon
+      description: >-
+        JSON merge patch (RFC 7396): absent properties stay as they are. No property can be removed, so
+        `null` is invalid. The kind can't change.
+      security:
+        - session: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/CategoryPatch'
+      responses:
+        '200':
+          description: The changed category.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`category-name-taken`: another category of this kind has the name, ignoring case.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags: [categories]
+      operationId: deleteCategory
+      summary: Delete a category
+      description: Can be undone with `restore`.
+      security:
+        - session: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`category-in-use`: it still has transactions; move them with `reassign` first.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/categories/{categoryId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CategoryId'
+    post:
+      tags: [categories]
+      operationId: restoreCategory
+      summary: Undo deleting a category
+      description: Does nothing if the category isn't deleted.
+      security:
+        - session: []
+          csrf: []
+      responses:
+        '200':
+          description: The category.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`category-name-taken`: another category of this kind has the name, ignoring case.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: '`too-many-categories`: the user already has 200 categories.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/categories/{categoryId}/reassign:
+    parameters:
+      - $ref: '#/components/parameters/CategoryId'
+    post:
+      tags: [categories]
+      operationId: reassignCategory
+      summary: Move all transactions to another category of the same kind
+      security:
+        - session: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryReassignment'
+      responses:
+        '200':
+          description: The transactions now belong to the target.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReassignmentResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: '`category-kind-mismatch`: the target has another kind. `same-category`: it is the source.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -211,6 +532,13 @@ components:
         Value of the `XSRF-TOKEN` cookie, required on unsafe methods together with `session`.
 
   parameters:
+    CategoryId:
+      name: categoryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     IfMatch:
       name: If-Match
       in: header
@@ -238,6 +566,11 @@ components:
       schema:
         type: string
         pattern: '^"[0-9]+"$'
+    Location:
+      description: Path of the new resource.
+      schema:
+        type: string
+        format: uri-reference
     RetryAfter:
       description: Seconds until the client may retry.
       schema:
@@ -264,6 +597,18 @@ components:
             $ref: '#/components/schemas/Problem'
     Forbidden:
       description: '`invalid-csrf-token`: the `X-XSRF-TOKEN` header is missing or wrong.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: '`not-found`: it doesn''t exist, is deleted, or belongs to another user.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PayloadTooLarge:
+      description: '`payload-too-large`: the body is larger than 64 KB.'
       content:
         application/problem+json:
           schema:
@@ -445,6 +790,142 @@ components:
     Kind:
       type: string
       enum: [income, expense]
+
+    CategoryIcon:
+      type: string
+      description: The fixed set of icons; clients map each key to a picture.
+      enum:
+        - home
+        - utensils
+        - car
+        - plug
+        - heart-pulse
+        - film
+        - shopping-bag
+        - circle-ellipsis
+        - briefcase
+        - laptop
+        - gift
+        - piggy-bank
+        - wallet
+        - graduation-cap
+        - plane
+        - baby
+        - paw-print
+        - dumbbell
+        - smartphone
+        - book
+        - coffee
+        - tag
+
+    CategoryName:
+      type: string
+      description: No spaces around it and no control characters.
+      minLength: 1
+      maxLength: 50
+      pattern: '^[^\x00-\x20\x7F]([^\x00-\x1F\x7F]*[^\x00-\x20\x7F])?$'
+      examples: ['Food']
+
+    Color:
+      type: string
+      pattern: '^#[0-9A-Fa-f]{6}$'
+      examples: ['#ea580c']
+
+    Category:
+      type: object
+      additionalProperties: false
+      required: [id, kind, name, color, icon, sortOrder]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/Kind'
+        name:
+          $ref: '#/components/schemas/CategoryName'
+        color:
+          $ref: '#/components/schemas/Color'
+        icon:
+          $ref: '#/components/schemas/CategoryIcon'
+        sortOrder:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Position among the categories of the same kind; changed with `/categories/order`.
+        deletedAt:
+          type: string
+          format: date-time
+          description: Only present on a deleted category.
+
+    CategoryList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+
+    CategoryCreate:
+      type: object
+      additionalProperties: false
+      required: [kind, name, color, icon]
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind'
+        name:
+          $ref: '#/components/schemas/CategoryName'
+        color:
+          $ref: '#/components/schemas/Color'
+        icon:
+          $ref: '#/components/schemas/CategoryIcon'
+
+    CategoryPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/CategoryName'
+        color:
+          $ref: '#/components/schemas/Color'
+        icon:
+          $ref: '#/components/schemas/CategoryIcon'
+
+    CategoryOrder:
+      type: object
+      additionalProperties: false
+      required: [kind, ids]
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind'
+        ids:
+          type: array
+          description: Every category of this kind, each once, in the new order.
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+
+    CategoryReassignment:
+      type: object
+      additionalProperties: false
+      required: [targetId]
+      properties:
+        targetId:
+          type: string
+          format: uuid
+
+    ReassignmentResult:
+      type: object
+      additionalProperties: false
+      required: [movedTransactions]
+      properties:
+        movedTransactions:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Not counting deleted transactions, which move too.
 
     CurrencyCode:
       type: string
