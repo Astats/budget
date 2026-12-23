@@ -7,7 +7,6 @@ import com.astats.budget.shared.PreconditionFailedException;
 import com.astats.budget.shared.PreconditionRequiredException;
 import com.astats.budget.shared.UnprocessableEntityException;
 import jakarta.servlet.http.HttpServletRequest;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -26,6 +26,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -37,6 +38,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.exc.MismatchedInputException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
+import tools.jackson.databind.exc.ValueInstantiationException;
 
 /**
  * Turns every exception from a controller into an RFC 9457 problem (AD12, contract schema
@@ -55,7 +57,6 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
 @RestControllerAdvice
 class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
 
-    static final String TYPE_PREFIX = "urn:budget:problem:";
     static final String VALIDATION_FAILED = "validation-failed";
 
     private static final Logger log = LoggerFactory.getLogger(ProblemDetailsAdvice.class);
@@ -76,21 +77,6 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
             Map.entry("Email", "invalid-format"),
             Map.entry("typeMismatch", "invalid-type"));
 
-    /**
-     * Status → {@code code} for errors raised by Spring MVC itself. Explicit rather than derived from
-     * reason phrases: codes are a contract promise, and phrases change (413 is "Content Too Large"
-     * since RFC 9110).
-     */
-    private static final Map<Integer, String> STATUS_CODES = Map.ofEntries(
-            Map.entry(400, "bad-request"),
-            Map.entry(404, "not-found"),
-            Map.entry(405, "method-not-allowed"),
-            Map.entry(406, "not-acceptable"),
-            Map.entry(413, "payload-too-large"),
-            Map.entry(415, "unsupported-media-type"),
-            Map.entry(500, "internal-error"),
-            Map.entry(503, "service-unavailable"));
-
     @ExceptionHandler(DomainException.class)
     ResponseEntity<ProblemDetail> handleDomain(DomainException ex, HttpServletRequest request) {
         HttpStatus status = switch (ex) {
@@ -101,7 +87,14 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
             case UnprocessableEntityException e -> HttpStatus.UNPROCESSABLE_CONTENT;
         };
         log.debug("{} {}", status.value(), ex.code());
-        return ResponseEntity.status(status).body(problem(status, ex.code(), request));
+        return ResponseEntity.status(status).body(Problems.problem(status, ex.code(), request));
+    }
+
+    /** Two requests changed the same version at once: the loser gets the same answer as a stale If-Match. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ResponseEntity<ProblemDetail> handleConcurrentChange(
+            OptimisticLockingFailureException ex, HttpServletRequest request) {
+        return handleDomain(new PreconditionFailedException(), request);
     }
 
     /** Anything unexpected: logged in full, answered with nothing but "internal-error". */
@@ -112,7 +105,7 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         }
         log.error("Unhandled exception", ex);
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
-        return ResponseEntity.status(status).body(problem(status, "internal-error", request));
+        return ResponseEntity.status(status).body(Problems.problem(status, "internal-error", request));
     }
 
     /** All Spring MVC exceptions (and {@code ErrorResponseException}s) end up here. */
@@ -121,10 +114,16 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
             Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         HttpServletRequest servletRequest = Objects.requireNonNull(
                 ((NativeWebRequest) request).getNativeRequest(HttpServletRequest.class), "servlet request");
+        if (ex instanceof MissingRequestHeaderException missing
+                && HttpHeaders.IF_MATCH.equalsIgnoreCase(missing.getHeaderName())) {
+            HttpStatus required = HttpStatus.PRECONDITION_REQUIRED;
+            ProblemDetail body428 = Problems.problem(required, "precondition-required", servletRequest);
+            return super.handleExceptionInternal(ex, body428, headers, required, request);
+        }
         List<Map<String, String>> errors = fieldErrors(ex);
         String code = errors.isEmpty() ? codeFor(ex, status) : VALIDATION_FAILED;
         HttpStatusCode effectiveStatus = errors.isEmpty() ? status : HttpStatus.BAD_REQUEST;
-        ProblemDetail problem = problem(effectiveStatus, code, servletRequest);
+        ProblemDetail problem = Problems.problem(effectiveStatus, code, servletRequest);
         if (!errors.isEmpty()) {
             problem.setProperty("errors", errors);
         }
@@ -140,11 +139,7 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         if (ex instanceof HttpMessageNotReadableException) {
             return "malformed-json";
         }
-        String code = STATUS_CODES.get(status.value());
-        if (code != null) {
-            return code;
-        }
-        return status.is4xxClientError() ? "bad-request" : "internal-error";
+        return Problems.codeFor(status);
     }
 
     /** {@code errors[]} entries for validation and binding failures; empty for anything else. */
@@ -154,6 +149,11 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
             case BindingResult result -> addBindingErrors(result, errors);
             case HandlerMethodValidationException e ->
                 e.getParameterValidationResults().forEach(result -> {
+                    if (result instanceof ParameterErrors body) { // a validated object, e.g. the request body
+                        body.getFieldErrors()
+                                .forEach(error -> errors.add(fieldError(error.getField(), constraintCode(error))));
+                        return;
+                    }
                     String parameter = Objects.requireNonNullElse(
                             result.getMethodParameter().getParameterName(), "");
                     result.getResolvableErrors()
@@ -191,6 +191,8 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         switch (jackson) {
             case UnrecognizedPropertyException e -> errors.add(fieldError(path, "unknown-property"));
             case MismatchedInputException e -> errors.add(fieldError(path, "invalid-type"));
+            // A string that is none of an enum's values: the generated fromValue() method rejects it.
+            case ValueInstantiationException e -> errors.add(fieldError(path, "invalid"));
             default -> {
                 // syntax error at a known position: still malformed JSON
             }
@@ -224,18 +226,5 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
 
     private static Map<String, String> fieldError(String field, String code) {
         return Map.of("field", field, "code", code);
-    }
-
-    private static ProblemDetail problem(HttpStatusCode status, String code, HttpServletRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatus(status);
-        problem.setType(URI.create(TYPE_PREFIX + code));
-        HttpStatus known = HttpStatus.resolve(status.value());
-        problem.setTitle(known == null ? "Error" : known.getReasonPhrase());
-        problem.setProperty("code", code);
-        String requestId = RequestIdFilter.requestId(request);
-        if (requestId != null) {
-            problem.setProperty("requestId", requestId);
-        }
-        return problem;
     }
 }

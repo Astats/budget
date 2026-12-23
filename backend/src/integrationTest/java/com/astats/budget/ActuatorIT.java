@@ -69,7 +69,7 @@ class ActuatorIT {
     }
 
     @Test
-    void applicationPortDeniesEverythingUntilAuthenticationExists() {
+    void applicationPortDeniesUnknownPaths() {
         client(serverPort)
                 .get()
                 .uri("/api/v1/anything")

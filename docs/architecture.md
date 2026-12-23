@@ -27,8 +27,8 @@ origin.
 | Module | Responsibility | Published API (root package) | Depends on |
 |---|---|---|---|
 | `shared` | Money types, ids, `Clock`, problem details, request id, tenancy (`CurrentUser`, RLS setting), web/Jackson config | value types, exceptions, `CurrentUser` | — |
-| `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | `AccountService`, `UserId`, events `UserRegistered`, `AccountDeleted` | `shared` |
-| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryService`, `CategoryRef` | `shared`; listens to `UserRegistered` (seed), `AccountDeleted` |
+| `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | event `UserRegistered` | `shared` |
+| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryService`, `CategoryRef` | `shared`, `account` (listens to `UserRegistered` to seed) |
 | `transaction` | Transactions CRUD, queries, idempotency | `TransactionService`, `TransactionQuery` | `shared`, `category` (API only) |
 | `reporting` | Totals, by-category, monthly (read-only SQL) | `ReportService` | `shared` |
 | `transfer` | CSV import/export, JSON export/restore | `TransferService` | `shared`, `category`, `transaction` (APIs only) |
@@ -36,12 +36,14 @@ origin.
 Inside each module: `web` (controllers implementing generated API interfaces, DTO mapping), `internal`
 (entities, repositories, SQL), and the root package (service interfaces/records other modules may use).
 Cross-module reactions use Spring Modulith application events (e.g. seeding categories on
-`UserRegistered`), published inside the same transaction.
+`UserRegistered`), published inside the same transaction. Deleting an account needs no event: foreign keys
+cascade to everything the user owns. `account` also has a `security` package (sign-in, session, filters).
 
 ### 2.2 Request lifecycle
 
 ```
-Request → RequestIdFilter (X-Request-Id, MDC) → Spring Security (session, CSRF, absolute timeout)
+Request → RequestIdFilter (X-Request-Id, MDC) → Spring Session
+  → Spring Security (absolute timeout, session user, CSRF, sign-in, authorization)
   → RateLimitFilter (Bucket4j per user) → Controller (generated interface; Bean Validation)
   → Service (@Transactional) → JPA dialect sets app.user_id for this transaction (ADR 0008)
   → Repository (JPA with @TenantId / JdbcClient) → PostgreSQL (RLS)
@@ -112,8 +114,8 @@ frontend/src/
 |---|---|---|
 | `GET /api/v1/info` | public | `{ apiVersion, buildVersion }` |
 | `GET /oauth2/authorization/{registrationId}` | public | Starts sign-in (Spring Security), 302 to the IdP |
-| `GET /login/oauth2/code/{registrationId}` | public (state-bound) | IdP callback; creates the session; 302 to `/` |
-| `POST /api/v1/auth/logout` | session + CSRF | Invalidates the session; `200 { "logoutUrl": "…" }` (IdP logout) |
+| `GET /login/oauth2/code/{registrationId}` | public (state-bound) | IdP callback; creates the session; 302 to `/` (`/?sign-in=failed` if it fails) |
+| `POST /api/v1/auth/logout` | session + CSRF | Invalidates the session; `200 { "logoutUrl": "…" }` (IdP logout, which returns to `/signed-out`) |
 | `GET /api/v1/me` | session | `{ id, displayName, email, sessionExpiresAt }` |
 | `GET /api/v1/settings` | session | Settings + `ETag` |
 | `PUT /api/v1/settings` | session + CSRF + If-Match | Replace settings |
@@ -156,16 +158,20 @@ Every error body is a `Problem` with `type` = `urn:budget:problem:<code>` and th
 |---|---|---|
 | 400 | `validation-failed` | Bean validation, a wrongly typed or unknown JSON property, a bad or missing query parameter or header; `errors[]` lists each field |
 | 400 | `malformed-json` | Not parseable JSON, trailing content, an empty body, a body of the wrong shape |
+| 401 | `unauthenticated` | No session, or it expired. Never a redirect |
+| 403 | `invalid-csrf-token` | Missing or wrong `X-XSRF-TOKEN` on an unsafe method |
+| 403 | `forbidden` | A path that doesn't exist outside `/api/` |
 | 404 | `not-found` (or a specific `…-not-found`) | Unknown path, or a resource that doesn't exist **or belongs to another user** |
 | 405 / 406 / 413 / 415 | `method-not-allowed` / `not-acceptable` / `payload-too-large` / `unsupported-media-type` | Raised by Spring MVC |
 | 409 | specific, e.g. `category-name-taken` | `ConflictException` |
 | 412 / 428 | `precondition-failed` / `precondition-required` | Stale / missing `If-Match` |
-| 422 | specific, e.g. `date-range-reversed`, `date-range-too-long` | `UnprocessableEntityException` |
+| 422 | specific, e.g. `unknown-currency`, `date-range-reversed`, `date-range-too-long` | `UnprocessableEntityException` |
+| 429 | `rate-limited` | Too many requests by this user; `Retry-After` has the seconds to wait |
 | 500 / 503 | `internal-error` / `service-unavailable` | Anything unexpected (logged with stack trace, nothing in the body) |
 | other 4xx / 5xx | `bad-request` / `internal-error` | Fallback |
 
 `errors[].code` values: `required`, `too-small`, `too-large`, `invalid-size`, `invalid-format`,
-`invalid-type`, `unknown-property`, `invalid` (any other constraint). `errors[].field` is a JSON path
+`invalid-type`, `unknown-property`, `invalid` (an unknown enum value or any other constraint). `errors[].field` is a JSON path
 (`items[2].date`) or the parameter/header name.
 
 ## 5. Sign-in flow (BFF)
@@ -194,6 +200,9 @@ sequenceDiagram
   E->>A: forward
   A-->>B: 200 { id, displayName, sessionExpiresAt }
 ```
+
+The access and refresh tokens are discarded after the callback; the session keeps only the user (ADR 0009).
+The provider is contacted at the first sign-in, not at startup.
 
 ## 6. Deployment topologies
 
@@ -276,8 +285,8 @@ separate AWS account.
 | `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | | Secret from Secrets Manager / External Secrets |
 | `OIDC_LOGOUT_STYLE` | `oidc` / `cognito` | Which logout URL builder to use |
 | `PUBLIC_BASE_URL` | `https://localhost:8443` / `https://budget.example.com` | Used for redirect and logout URLs |
-| `TRUSTED_PROXIES` | CIDRs of the edge | Which `X-Forwarded-*` to trust |
-| `RATE_LIMIT_PER_MINUTE` | `300` | |
+| `TRUSTED_PROXIES` | CIDRs of the edge | Which `X-Forwarded-*` to trust. Not used yet: public URLs come from `PUBLIC_BASE_URL` (ADR 0009) |
+| `RATE_LIMIT_PER_MINUTE` | `300` | Per user and app instance. Imports and restores: also 10 per hour (fixed) |
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_HOURS` | `30` / `12` | |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://otel-collector:4318` | |
 | `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75` | Set by the deployment, not the image |
@@ -306,6 +315,7 @@ New decisions go into [`docs/adr/`](adr/) (template `0000-template.md`). Expecte
 |---|---|
 | 0.1 | 0001 Record architecture decisions |
 | 1.2 | How `app.user_id` is set per transaction |
+| 1.3 | What the session keeps after sign-in |
 | 1.6 | JPA Specification vs `JdbcClient` for the list query |
 | 4.2 | Connection pool sizing with virtual threads; JVM memory flags |
 | 5.3 | Staging networking without NAT vs production-grade networking |

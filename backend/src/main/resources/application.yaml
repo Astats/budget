@@ -13,6 +13,8 @@ spring:
       fail-on-unknown-properties: true
       # `{"a":1} garbage` is malformed, not "the first value".
       fail-on-trailing-tokens: true
+    # Optional properties are absent, not null (the contract has no nullable types).
+    default-property-inclusion: non_null
   jpa:
     open-in-view: false
     hibernate:
@@ -21,6 +23,8 @@ spring:
     # Only the one-shot `migrate` process (as budget_owner) changes the schema; the app never does.
     enabled: false
   session:
+    # Idle timeout. The absolute one is budget.session.absolute-timeout.
+    timeout: ${SESSION_IDLE_MINUTES:30}m
     jdbc:
       # The session tables are created by a Flyway migration (V4), never by the app.
       initialize-schema: never
@@ -28,6 +32,32 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        # The __Host- prefix makes browsers insist on Secure, Path=/ and no Domain, so no other host
+        # or path can set or receive this cookie (BUILD_PLAN §6.2).
+        name: __Host-SESSION
+        path: /
+        secure: true
+        http-only: true
+        # Not Strict: the browser must send it when the identity provider redirects back to us.
+        same-site: lax
+
+# Checked at startup (AccessProperties). Not used by the `migrate` profile.
+budget:
+  public-base-url: ${PUBLIC_BASE_URL}
+  oidc:
+    registration-id: ${OIDC_REGISTRATION_ID}
+    issuer-uri: ${OIDC_ISSUER_URI}
+    client-id: ${OIDC_CLIENT_ID}
+    client-secret: ${OIDC_CLIENT_SECRET}
+    logout-style: ${OIDC_LOGOUT_STYLE:oidc}
+  session:
+    absolute-timeout: ${SESSION_ABSOLUTE_HOURS:12}h
+  rate-limit:
+    requests-per-minute: ${RATE_LIMIT_PER_MINUTE:300}
+    transfers-per-hour: 10
 
 management:
   server:

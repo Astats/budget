@@ -1,0 +1,115 @@
+package com.astats.budget;
+
+import com.astats.budget.account.internal.SignInService;
+import com.astats.budget.account.internal.SignInService.Identity;
+import com.astats.budget.account.security.SignedInUser;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.core.context.SecurityContextImpl;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+/** Signs users in without an identity provider: does what the callback does, then stores the session. */
+@TestConfiguration(proxyBeanMethods = false)
+public class TestSessions {
+
+    public static final String SESSION_COOKIE = "__Host-SESSION";
+    private static final String CSRF_TOKEN = "6c1f7a0e-2f0b-4c57-9a53-0d2a5f0f3f11";
+
+    @Bean
+    @Primary
+    TestClock testClock() {
+        return new TestClock();
+    }
+
+    @Bean
+    @Lazy // the port is known only once the server runs
+    Factory sessionFactory(SignInService signIn, SessionRepository<?> repository, @LocalServerPort int port) {
+        return new Factory(signIn, repository, port);
+    }
+
+    /** @param cookie value of the session cookie, or empty for nobody */
+    public record Browser(UUID userId, String cookie, int port) {
+
+        /** A request with the session cookie and, as the SPA sends it, the CSRF token. */
+        public RestTestClient.RequestBodySpec request(HttpMethod method, String path) {
+            return requestWithoutCsrf(method, path)
+                    .cookie("XSRF-TOKEN", CSRF_TOKEN)
+                    .header("X-XSRF-TOKEN", CSRF_TOKEN);
+        }
+
+        public RestTestClient.RequestBodySpec requestWithoutCsrf(HttpMethod method, String path) {
+            RestTestClient.RequestBodySpec request = RestTestClient.bindToServer()
+                    .baseUrl("http://localhost:" + port)
+                    .build()
+                    .method(method)
+                    .uri(path);
+            return cookie.isEmpty() ? request : request.cookie(SESSION_COOKIE, cookie);
+        }
+
+        public RestTestClient.RequestBodySpec get(String path) {
+            return request(HttpMethod.GET, path);
+        }
+
+        /** The id in the {@code spring_session} table. */
+        public String sessionId() {
+            return new String(Base64.getDecoder().decode(cookie), StandardCharsets.UTF_8);
+        }
+    }
+
+    public static final class Factory {
+
+        private final SignInService signIn;
+        private final SessionRepository<?> repository;
+        private final int port;
+
+        Factory(SignInService signIn, SessionRepository<?> repository, int port) {
+            this.signIn = signIn;
+            this.repository = repository;
+            this.port = port;
+        }
+
+        public Browser signInNewUser() {
+            String subject = UUID.randomUUID().toString();
+            UUID userId =
+                    signIn.signIn(new Identity("https://idp.test", subject, subject + "@example.test", "Test User"));
+            return newSession(userId);
+        }
+
+        /** Another browser of an existing user. */
+        public Browser newSession(UUID userId) {
+            String id = save(repository, userId);
+            String cookie = Base64.getEncoder().encodeToString(id.getBytes(StandardCharsets.UTF_8));
+            return new Browser(userId, cookie, port);
+        }
+
+        public Browser anonymous() {
+            return new Browser(new UUID(0, 0), "", port);
+        }
+
+        private static <S extends Session> String save(SessionRepository<S> repository, UUID userId) {
+            Instant now = Instant.now();
+            var token = new OidcIdToken("not-a-token", now, now.plusSeconds(300), Map.of("sub", "test"));
+            var user = new SignedInUser(userId, token);
+            S session = repository.createSession();
+            session.setAttribute(
+                    HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                    new SecurityContextImpl(new OAuth2AuthenticationToken(user, user.getAuthorities(), "keycloak")));
+            repository.save(session);
+            return session.getId();
+        }
+    }
+}

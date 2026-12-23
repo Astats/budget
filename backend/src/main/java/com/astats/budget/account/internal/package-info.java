@@ -1,4 +1,4 @@
-/** Users and their settings: entities and repositories, invisible to other modules. */
+/** Sign-in, users, settings and the audit log: invisible to other modules. */
 @NullMarked
 package com.astats.budget.account.internal;
 

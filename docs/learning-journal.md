@@ -408,3 +408,50 @@ in the JPA dialect, so no code path can forget it.
 - Connect with `psql` as `budget_app` and select from `categories`. Then try
   `BEGIN; SELECT set_config('app.user_id', '<a user id>', true);` and select again. What do you see after
   `COMMIT`, and why?
+
+## Step 1.3 — Authentication, sessions and the account module (2026-12-23)
+
+**What was built:** sign-in through Keycloak with a server-side session, CSRF protection, session timeouts,
+logout, rate limiting, the audit log, and the endpoints for the current user, settings and account deletion.
+
+**Concepts used**
+- Backend-for-frontend (BFF): the server does the OIDC flow and the browser only gets a cookie. The
+  alternative, tokens in the SPA, lets any XSS steal them (`SecurityConfig`).
+- Authorization Code + PKCE: the provider returns a one-time code, which is useless without the secret
+  verifier that only our server has. `state` ties the callback to this browser, `nonce` ties the ID
+  token to this sign-in.
+- `__Host-` cookie prefix: the browser itself refuses the cookie unless it is `Secure`, has `Path=/` and
+  no `Domain`.
+- Session fixation: an attacker plants a session id they know, then waits for you to sign in. Changing
+  the id at sign-in defeats it.
+- CSRF token for SPAs: JavaScript copies a readable cookie into a header. Another site can make the
+  browser send our cookies, but can't read them, so it can't set the header.
+- Idle against absolute timeout: Spring Session only knows the first. `AbsoluteTimeoutFilter` adds the
+  second, so constant use can't keep a stolen session alive.
+- Token bucket: a bucket refills at a steady rate and each request takes one token (`RateLimiter`).
+- `ScopedValue` (Java 25): a value visible only while a block runs, and unlike a `ThreadLocal` it can't be
+  left behind (`CurrentUser.callAs`).
+- Modulith events: `account` publishes `UserRegistered`, `category` seeds its defaults, and `account`
+  doesn't know that categories exist.
+
+**Decisions and trade-offs:** [ADR 0009](adr/0009-sign-in-sessions-and-tokens.md), mainly that access and
+refresh tokens are thrown away, because nothing needs them.
+
+**Gotchas hit**
+- Loading a session needs a transaction, our transactions ask for the current user, and the current user
+  comes from the session. Spring Session therefore got its own transaction manager.
+- When the provider is down, the filter that *starts* a sign-in answers 500. Its failure handler is
+  separate from the one `oauth2Login` configures.
+- A malformed `If-Match` gave 500 until the generated interfaces used Spring's built-in method validation.
+- `gradlew check` doesn't build the boot jar. The first container test ran the previous step's jar, and
+  only the smoke test's new checks showed it.
+
+**Official docs**
+- [Spring Security — OAuth 2.0 Login](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/index.html)
+- [Spring Session — JDBC](https://docs.spring.io/spring-session/reference/configuration/jdbc.html)
+- [Spring Modulith — Events](https://docs.spring.io/spring-modulith/reference/events.html)
+- [OWASP — Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+
+**Explore further**
+- Sign in, then disable the user in the Keycloak admin console and reload `/api/v1/me`. Why does it still
+  work, for how long, and what would back-channel logout change?

@@ -26,6 +26,12 @@ servers:
 tags:
   - name: meta
     description: Information about the API itself.
+  - name: auth
+    description: >-
+      The server-side session. Sign-in is not an API operation: the browser navigates to
+      `/oauth2/authorization/{registrationId}`.
+  - name: account
+    description: The signed-in user, their settings, and deleting the account.
 
 # Default for every operation: a signed-in session. Public operations override with `security: []`;
 # unsafe operations list `session` and `csrf` together.
@@ -47,6 +53,144 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Info'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Sign out
+      description: >-
+        Ends the server session. The client then navigates to `logoutUrl`, which ends the session at
+        the identity provider too and leads back to the app.
+      security:
+        - session: []
+          csrf: []
+      responses:
+        '200':
+          description: The session is gone.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/me:
+    get:
+      tags: [account]
+      operationId: getMe
+      summary: The signed-in user
+      responses:
+        '200':
+          description: Who is signed in, and until when.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/settings:
+    get:
+      tags: [account]
+      operationId: getSettings
+      summary: The user's settings
+      responses:
+        '200':
+          description: Current settings.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags: [account]
+      operationId: replaceSettings
+      summary: Replace the user's settings
+      security:
+        - session: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+      responses:
+        '200':
+          description: The new settings.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: '`unknown-currency`: `baseCurrency` is not an ISO 4217 currency with minor units.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/account:
+    delete:
+      tags: [account]
+      operationId: deleteAccount
+      summary: Delete the account and all its data
+      description: >-
+        Irreversible. Deletes everything the user stored and ends all their sessions. Signing in again
+        creates a new, empty account.
+      security:
+        - session: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletion'
+      responses:
+        '204':
+          description: Everything is deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -106,8 +250,44 @@ components:
         maxLength: 64
 
   responses:
+    BadRequest:
+      description: '`validation-failed` (see `errors`) or `malformed-json`.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: '`unauthenticated`: no session, or it has expired.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: '`invalid-csrf-token`: the `X-XSRF-TOKEN` header is missing or wrong.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PreconditionFailed:
+      description: '`precondition-failed`: `If-Match` is stale, the resource has changed since.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PreconditionRequired:
+      description: '`precondition-required`: the `If-Match` header is missing.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: '`unsupported-media-type`: the body is not JSON.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     TooManyRequests:
-      description: Rate limit exceeded.
+      description: '`rate-limited`: too many requests by this user.'
       headers:
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
@@ -130,6 +310,66 @@ components:
           type: string
           description: Version of the running backend build.
           examples: ['0.0.1-SNAPSHOT']
+
+    LogoutResult:
+      type: object
+      additionalProperties: false
+      required: [logoutUrl]
+      properties:
+        logoutUrl:
+          type: string
+          format: uri
+          description: Where to navigate to end the identity provider's session. Contains no token.
+
+    Me:
+      type: object
+      additionalProperties: false
+      required: [id, sessionExpiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+          description: Absent if the identity provider sends no name.
+        email:
+          type: string
+          description: Absent unless the identity provider verified it.
+        sessionExpiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the session ends if no further request is made; never later than the absolute limit.
+
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [baseCurrency, locale, theme]
+      properties:
+        baseCurrency:
+          $ref: '#/components/schemas/CurrencyCode'
+        locale:
+          type: string
+          description: Language, optionally with a region, for texts and number formats.
+          pattern: '^[a-z]{2}(-[A-Z]{2})?$'
+          examples: ['en', 'de-DE']
+        theme:
+          $ref: '#/components/schemas/Theme'
+
+    Theme:
+      type: string
+      enum: [light, dark, system]
+
+    AccountDeletion:
+      type: object
+      additionalProperties: false
+      required: [confirm]
+      properties:
+        confirm:
+          type: string
+          description: Must be `DELETE`, so that no stray request deletes an account.
+          pattern: '^DELETE$'
+          examples: ['DELETE']
 
     Problem:
       type: object

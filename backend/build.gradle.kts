@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.spring.boot.starter.opentelemetry)
     implementation(libs.flyway.database.postgresql)
     implementation(libs.spring.modulith.starter.core)
+    implementation(libs.bucket4j.core)
     implementation(libs.jspecify)
     runtimeOnly(libs.postgresql)
     runtimeOnly(libs.micrometer.registry.prometheus)
@@ -107,6 +108,13 @@ testing {
                 implementation(libs.spring.modulith.starter.test)
                 implementation(libs.openapi.request.validator.core)
                 implementation(libs.testcontainers.postgresql)
+                implementation(libs.testcontainers.keycloak) {
+                    // For its admin API and custom providers, which we don't use; both bring a large tree.
+                    exclude(group = "org.keycloak")
+                    exclude(group = "org.jboss.shrinkwrap")
+                }
+                // Only the class that a method signature of the container names, without its dependencies.
+                runtimeOnly(libs.keycloak.admin.client) { isTransitive = false }
             }
             targets.all {
                 testTask.configure { shouldRunAfter(tasks.test) }
@@ -164,6 +172,9 @@ tasks.named<GenerateTask>("openApiGenerate") {
             "useTags" to "true",
             "skipDefaultInterface" to "true",
             "useBeanValidation" to "true",
+            // Spring MVC validates parameters itself. With @Validated on the interface, a proxy would do it
+            // and throw ConstraintViolationException, which is a 500 for Spring MVC.
+            "useSpringBuiltInValidation" to "true",
             "openApiNullable" to "false",
             // JSpecify @Nullable/@NullMarked (as Spring 7) instead of the deprecated org.springframework.lang.
             // Not on the generator docs page yet; found in its JavaSpring templates.

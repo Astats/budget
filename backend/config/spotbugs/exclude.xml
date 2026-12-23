@@ -9,4 +9,16 @@
     <Match>
         <Package name="~com\.astats\.api(\..*)?"/>
     </Match>
+    <!-- The redirect target is PUBLIC_BASE_URL (configuration) plus a constant path; nothing from the
+         request reaches it. SignInIT checks the targets. -->
+    <Match>
+        <Class name="com.astats.budget.account.security.OidcSignIn"/>
+        <Bug pattern="UNVALIDATED_REDIRECT"/>
+    </Match>
+    <!-- The container's error page: it is forwarded to with the method of the failed request, so it must
+         accept every method. It only describes the error and changes no state. -->
+    <Match>
+        <Class name="com.astats.budget.shared.web.ProblemErrorController"/>
+        <Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/>
+    </Match>
 </FindBugsFilter>

@@ -35,19 +35,23 @@ class AccountRepositoriesIT {
     void usersAreFoundWithoutACurrentUser() {
         UUID id = ids.newId();
         String subject = "sub-" + id;
-        users.anonymously(() -> userRepository.save(new UserEntity(id, ISSUER, subject, NOW)));
+        users.anonymously(() -> {
+            userRepository.insertIfAbsent(id, ISSUER, subject, NOW);
+            userRepository.insertIfAbsent(ids.newId(), ISSUER, subject, NOW); // changes nothing
+            return true;
+        });
         Instant later = NOW.plusSeconds(60);
 
         users.anonymously(() -> {
             UserEntity user =
                     userRepository.findByIssuerAndSubject(ISSUER, subject).orElseThrow();
             user.signedIn("a@example.test", "Alice", later);
-            return userRepository.save(user);
+            return true;
         });
 
         UserEntity user = users.anonymously(
                 () -> userRepository.findByIssuerAndSubject(ISSUER, subject).orElseThrow());
-        assertThat(user.getId()).isEqualTo(id);
+        assertThat(user.id()).isEqualTo(id);
         assertThat(user.issuer()).isEqualTo(ISSUER);
         assertThat(user.subject()).isEqualTo(subject);
         assertThat(user.email()).isEqualTo("a@example.test");
