@@ -40,4 +40,10 @@ interface CategoryRepository extends Repository<CategoryEntity, UUID> {
                     SELECT 1 FROM pg_advisory_xact_lock(
                         hashtextextended('categories:' || CAST(:userId AS text), 0))""", nativeQuery = true)
     int lockAll(UUID userId);
+
+    /** Waits for {@link #lockAll} and makes it wait, but any number of transactions can hold this one. */
+    @Query(value = """
+                    SELECT 1 FROM pg_advisory_xact_lock_shared(
+                        hashtextextended('categories:' || CAST(:userId AS text), 0))""", nativeQuery = true)
+    int lockAllShared(UUID userId);
 }

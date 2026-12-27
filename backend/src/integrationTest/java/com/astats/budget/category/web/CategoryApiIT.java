@@ -9,9 +9,7 @@ import com.astats.budget.TestSessions.Reply;
 import com.astats.budget.TestUsers;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.IntFunction;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -427,18 +425,11 @@ class CategoryApiIT {
     }
 
     private static List<Integer> simultaneously(IntFunction<Reply> request) {
-        List<CompletableFuture<Integer>> attempts = IntStream.range(0, 6)
-                .mapToObj(i ->
-                        CompletableFuture.supplyAsync(() -> request.apply(i).status()))
-                .toList();
-        return attempts.stream().map(CompletableFuture::join).toList();
+        return TestSessions.simultaneously(request).stream().map(Reply::status).toList();
     }
 
     private static void assertFieldError(Reply reply, String field, String code) {
-        reply.expectProblem(400, "validation-failed");
-        assertThat(reply.texts("$.errors[?(@.field == '" + field + "')].code"))
-                .as(reply.body())
-                .contains(code);
+        reply.expectFieldError(field, code);
     }
 
     private void addTransaction(String category, boolean deleted) {

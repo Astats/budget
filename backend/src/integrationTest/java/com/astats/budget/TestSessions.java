@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.IntFunction;
+import java.util.stream.IntStream;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
@@ -64,6 +67,21 @@ public class TestSessions {
             expect(expected);
             assertThat(text("$.code")).isEqualTo(code);
         }
+
+        public void expectFieldError(String field, String code) {
+            expectProblem(400, "validation-failed");
+            assertThat(texts("$.errors[?(@.field == '" + field + "')].code"))
+                    .as(body)
+                    .contains(code);
+        }
+    }
+
+    /** Sends six requests at once, numbered from 0. */
+    public static List<Reply> simultaneously(IntFunction<Reply> request) {
+        List<CompletableFuture<Reply>> attempts = IntStream.range(0, 6)
+                .mapToObj(i -> CompletableFuture.supplyAsync(() -> request.apply(i)))
+                .toList();
+        return attempts.stream().map(CompletableFuture::join).toList();
     }
 
     @Bean

@@ -13,6 +13,13 @@ spring:
       fail-on-unknown-properties: true
       # `{"a":1} garbage` is malformed, not "the first value".
       fail-on-trailing-tokens: true
+      # 12.5 minor units is an error, not 12.
+      accept-float-as-int: false
+    # A timestamp isn't a date.
+    default-leniency: false
+    mapper:
+      # Nor is "12" a number, or "" an absent value.
+      allow-coercion-of-scalars: false
     # Optional properties are absent, not null (the contract has no nullable types).
     default-property-inclusion: non_null
   jpa:

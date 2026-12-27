@@ -87,4 +87,25 @@ class TransactionRepositoryIT {
                 .as("after a soft delete")
                 .isEmpty();
     }
+
+    @Test
+    @DisplayName("the limit check counts the user's transactions that aren't deleted")
+    void hasMoreThan() {
+        UUID alice = users.create();
+        UUID bob = users.create();
+        for (UUID user : new UUID[] {alice, bob}) {
+            users.as(user, () -> jdbc.sql("""
+                            WITH category AS (
+                                INSERT INTO categories (id, user_id, name, kind, color, icon)
+                                VALUES (gen_random_uuid(), ?, 'Food', 'expense', '#112233', 'tag') RETURNING *)
+                            INSERT INTO transactions
+                                (id, user_id, kind, amount_minor, currency, category_id, date, deleted_at)
+                            SELECT gen_random_uuid(), user_id, kind, n, 'EUR', id, DATE '2026-01-31',
+                                CASE WHEN n > 3 THEN now() END
+                            FROM category, generate_series(1, 5) n""").param(user).update());
+        }
+
+        assertThat(users.as(alice, () -> transactions.hasMoreThan(2, alice))).isTrue();
+        assertThat(users.as(alice, () -> transactions.hasMoreThan(3, alice))).isFalse();
+    }
 }
