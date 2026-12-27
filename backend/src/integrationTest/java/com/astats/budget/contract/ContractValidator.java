@@ -47,6 +47,19 @@ public final class ContractValidator {
     }
 
     /**
+     * The check every exchange of an API test gets: a successful one must match the contract as a whole. An
+     * error needs only a documented response, because tests send bad requests on purpose. Errors for
+     * paths and methods the contract doesn't have (404, 405) can't be checked against it.
+     */
+    public static void assertFollowsContract(EntityExchangeResult<?> exchange) {
+        if (exchange.getStatus().is2xxSuccessful()) {
+            assertMatchesContract(exchange);
+        } else if (OpenApiOperations.all().anyMatch(operation -> operation.matches(exchange))) {
+            assertResponseMatchesContract(exchange);
+        }
+    }
+
+    /**
      * Asserts that {@code body} is a valid {@code Problem} (schema {@code components.schemas.Problem}),
      * by validating it as the documented problem response {@code 429} of {@code GET /api/v1/info}.
      */

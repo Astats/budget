@@ -1124,7 +1124,11 @@ repo and CI.
   checks, sign-in, logout and account deletion also run in an isolated Compose stack through Caddy, with
   an app image built from a host jar (antivirus, as in 1.2); the real Dockerfile is left to CI.
   Deviations (tokens discarded, no `id_token_hint`, no `AccountDeleted` event) in ADR 0009.
-- [ ] 1.4 Categories API
+- [x] 1.4 Categories API — 2026-12-23 — No new dependencies. 135 unit + 223 integration tests. The SEC-A01
+  matrix is generated from the contract and also proves that each request works for the owner. Removing the
+  per-user lock, the null check or the deleted-rows filter each makes tests fail. Also done: 64 KB body
+  limit (413) and automatic contract validation of API test exchanges. Checked in an isolated Compose
+  stack through Caddy (app image from a host jar, as in 1.2). ADR 0010.
 - [ ] 1.5 Transactions API (CRUD)
 - [ ] 1.6 Transaction queries
 - [ ] 1.7 Reports API
@@ -1178,6 +1182,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-23 — ADR 0010: `transaction` implements `category`'s `CategoryUsage`; category changes take an
+  advisory lock per user; explicit JSON nulls are a 400.
 - 2026-12-23 — ADR 0009: the session keeps only the user; access and refresh tokens are discarded; redirects
   from `PUBLIC_BASE_URL`; Spring Session has its own transaction manager.
 - 2026-12-23 — ADR 0008: `app.user_id` set in `JpaDialect.beginTransaction`; audit log append-only for the app.
@@ -1201,14 +1207,17 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
+- Step 1.5: take the category lock in shared mode when creating or restoring a transaction, and allow
+  `"note": null` in a patch, which the API-wide null check rejects (ADR 0010).
+- Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.
+- Phase 2: list items carry no version, so the SPA needs a `GET` before each change. If that hurts, add
+  `version` to the list schemas.
 - Step 2.1: the SPA must handle `/?sign-in=failed` and the page `/signed-out` (return path after logout).
 - Step 1.6: under RLS the app can't use the trigram index on `note` (`ILIKE` is not leakproof; ADR 0008).
   Keep it and accept filtering the user's rows (38 ms for 50,000), or drop it.
 - Step 1.5 / 3.2: purging expired idempotency keys and import jobs works across users, which RLS denies
   to `budget_app`. Options: a narrow `SECURITY DEFINER` function, a purge role, or purging per user.
 - With Spring Boot ≥ 4.2.1, remove the Tomcat constraint from `build.gradle.kts`.
-- Request body limit 64 KB (BUILD_PLAN §4.3) has no owning step: proposal — a small filter in
-  `shared.web` in Step 1.4 (first JSON `POST`); the advice already maps 413 `payload-too-large`.
 - After 2026-12-24: raise `minimumReleaseAge` in `pnpm-workspace.yaml` to `10080` (7 days) and remove
   the `--exclude-rule ...pnpm-minimum-release-age` from the Semgrep job in `ci.yml` (ADR 0006).
 - First Renovate Gradle PR: confirm it updates `gradle/verification-metadata.xml`; if not, add a

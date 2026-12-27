@@ -28,7 +28,7 @@ origin.
 |---|---|---|---|
 | `shared` | Money types, ids, `Clock`, problem details, request id, tenancy (`CurrentUser`, RLS setting), web/Jackson config | value types, exceptions, `CurrentUser` | — |
 | `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | event `UserRegistered` | `shared` |
-| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryService`, `CategoryRef` | `shared`, `account` (listens to `UserRegistered` to seed) |
+| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryUsage` (implemented by `transaction`, ADR 0010) | `shared`, `account` (listens to `UserRegistered` to seed) |
 | `transaction` | Transactions CRUD, queries, idempotency | `TransactionService`, `TransactionQuery` | `shared`, `category` (API only) |
 | `reporting` | Totals, by-category, monthly (read-only SQL) | `ReportService` | `shared` |
 | `transfer` | CSV import/export, JSON export/restore | `TransferService` | `shared`, `category`, `transaction` (APIs only) |
@@ -44,7 +44,7 @@ cascade to everything the user owns. `account` also has a `security` package (si
 ```
 Request → RequestIdFilter (X-Request-Id, MDC) → Spring Session
   → Spring Security (absolute timeout, session user, CSRF, sign-in, authorization)
-  → RateLimitFilter (Bucket4j per user) → Controller (generated interface; Bean Validation)
+  → RateLimitFilter (Bucket4j per user) → RequestBodyLimitFilter (64 KB) → Controller (generated interface; Bean Validation)
   → Service (@Transactional) → JPA dialect sets app.user_id for this transaction (ADR 0008)
   → Repository (JPA with @TenantId / JdbcClient) → PostgreSQL (RLS)
   → DTO mapping → ETag header → response   |   exceptions → ProblemDetail advice
@@ -125,8 +125,8 @@ frontend/src/
 | `PATCH /api/v1/categories/{id}` | session + CSRF + If-Match | Merge-patch name/color/icon (kind is immutable) |
 | `DELETE /api/v1/categories/{id}` | session + CSRF + If-Match | Soft delete (409 `category-in-use`) |
 | `POST /api/v1/categories/{id}/restore` | session + CSRF | Undo delete |
-| `POST /api/v1/categories/{id}/reassign` | session + CSRF | `{ targetId }` moves its transactions (same kind) |
-| `PUT /api/v1/categories/order` | session + CSRF | `{ kind, ids[] }` full order for a kind |
+| `POST /api/v1/categories/{id}/reassign` | session + CSRF | `{ targetId }` moves its transactions (same kind) → `{ movedTransactions }` |
+| `PUT /api/v1/categories/order` | session + CSRF | `{ kind, ids[] }` full order for a kind (204) |
 | `GET /api/v1/transactions` | session | Query: `kind`, `categoryId`*, `dateFrom`, `dateTo`, `q`, `sort`, `page`, `size` |
 | `POST /api/v1/transactions` | session + CSRF (+ Idempotency-Key) | Create (201) |
 | `GET /api/v1/transactions/{id}` | session | One transaction + `ETag` |
@@ -163,9 +163,9 @@ Every error body is a `Problem` with `type` = `urn:budget:problem:<code>` and th
 | 403 | `forbidden` | A path that doesn't exist outside `/api/` |
 | 404 | `not-found` (or a specific `…-not-found`) | Unknown path, or a resource that doesn't exist **or belongs to another user** |
 | 405 / 406 / 413 / 415 | `method-not-allowed` / `not-acceptable` / `payload-too-large` / `unsupported-media-type` | Raised by Spring MVC |
-| 409 | specific, e.g. `category-name-taken` | `ConflictException` |
+| 409 | specific, e.g. `category-name-taken`, `category-in-use` | `ConflictException` |
 | 412 / 428 | `precondition-failed` / `precondition-required` | Stale / missing `If-Match` |
-| 422 | specific, e.g. `unknown-currency`, `date-range-reversed`, `date-range-too-long` | `UnprocessableEntityException` |
+| 422 | specific, e.g. `unknown-currency`, `too-many-categories`, `category-kind-mismatch`, `same-category`, `category-order-mismatch`, `date-range-reversed`, `date-range-too-long` | `UnprocessableEntityException` |
 | 429 | `rate-limited` | Too many requests by this user; `Retry-After` has the seconds to wait |
 | 500 / 503 | `internal-error` / `service-unavailable` | Anything unexpected (logged with stack trace, nothing in the body) |
 | other 4xx / 5xx | `bad-request` / `internal-error` | Fallback |
@@ -316,6 +316,7 @@ New decisions go into [`docs/adr/`](adr/) (template `0000-template.md`). Expecte
 | 0.1 | 0001 Record architecture decisions |
 | 1.2 | How `app.user_id` is set per transaction |
 | 1.3 | What the session keeps after sign-in |
+| 1.4 | Category rules across modules and rows |
 | 1.6 | JPA Specification vs `JdbcClient` for the list query |
 | 4.2 | Connection pool sizing with virtual threads; JVM memory flags |
 | 5.3 | Staging networking without NAT vs production-grade networking |
