@@ -137,7 +137,7 @@ public class TransactionService {
 
     private Transaction create(NewTransaction request) {
         CurrencyCode currency = requireCurrency(request.currency());
-        requireInRange(request.date());
+        DateRange.requireInRange(request.date());
         categories.holdCategories();
         requireCategory(request.categoryId(), request.kind());
         requireRoom();
@@ -160,7 +160,7 @@ public class TransactionService {
         Kind kind = Objects.requireNonNullElse(changes.kind(), transaction.kind());
         UUID categoryId = Objects.requireNonNullElse(changes.categoryId(), transaction.categoryId());
         LocalDate date = Objects.requireNonNullElse(changes.date(), transaction.date());
-        requireInRange(date);
+        DateRange.requireInRange(date);
         requireCategory(categoryId, kind);
         transaction.change(
                 kind,
@@ -232,20 +232,13 @@ public class TransactionService {
 
     private static void requireValidDates(@Nullable LocalDate from, @Nullable LocalDate to) {
         if (from != null) {
-            requireInRange(from);
+            DateRange.requireInRange(from);
         }
         if (to != null) {
-            requireInRange(to);
+            DateRange.requireInRange(to);
         }
         if (from != null && to != null) {
             DateRange.of(from, to);
-        }
-    }
-
-    /** Java also reads years such as -0001 and +12026, which aren't {@code YYYY} (BUILD_PLAN §4.2). */
-    private static void requireInRange(LocalDate date) {
-        if (date.getYear() < 1 || date.getYear() > 9999) {
-            throw new UnprocessableEntityException("date-out-of-range");
         }
     }
 

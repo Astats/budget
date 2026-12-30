@@ -1139,7 +1139,12 @@ repo and CI.
   `budget_app`: index scan on `transactions_user_date_idx`, then an incremental sort by id; 51 rows read,
   0.07 ms. Last page 6 ms, text search 5 ms (sequential scan). Not run in the Compose stack: no change to
   topology, roles or migrations. ADR 0012.
-- [ ] 1.7 Reports API
+- [x] 1.7 Reports API — 2026-12-30 — No new libraries; jqwik 1.10.2 now also runs in the integration tests. 151 unit + 412
+  integration tests. Every report equals a `BigInteger` model for 200 random ledgers, current dates and database
+  time zones; counting deleted rows makes that test fail. Totals are a `BigInteger`, because the limits allow more
+  than a `long` holds. `no-unused-components` is on (`PageMeta` removed). `backend/http/*.http`: all 17 requests
+  sent to `bootTestRun` by a script after a Keycloak sign-in, not yet run in IntelliJ. Not run in the Compose
+  stack: no change to topology, roles or migrations. ADR 0013.
 - [ ] 🏁 M0 tagged `v0.0.1`
 
 ### Phase 2 — Frontend MVP
@@ -1190,6 +1195,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-30 — ADR 0013: reports read the `transactions` table with their own SQL; `MoneyTotal` is a `BigInteger`;
+  the current month is the one in UTC.
 - 2026-12-30 — ADR 0012: the list query uses `JdbcClient` with constant SQL fragments and bind parameters; every
   order ends with the id; count and page are two statements.
 - 2026-12-27 — ADR 0011: an idempotency key commits together with its transaction and response; each user's
@@ -1219,6 +1226,8 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
+- Step 2.5: should the client send its current month to `/reports/monthly`? The server uses UTC, which is up to
+  14 hours off (ADR 0013).
 - Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.
 - Phase 2: list items carry no version, so the SPA needs a `GET` before each change. If that hurts, add
   `version` to the list schemas.

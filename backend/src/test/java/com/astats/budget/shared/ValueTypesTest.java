@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigInteger;
 import java.time.LocalDate;
-import java.util.stream.LongStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -65,32 +65,31 @@ class ValueTypesTest {
         @Test
         @DisplayName("1,000 x 10^13 exceeds 2^53 and stays exact as a string")
         void largeSumsAreExactStrings() {
-            MoneyTotal total = LongStream.range(0, 1_000)
-                    .mapToObj(i -> AmountMinor.of(AmountMinor.MAX))
-                    .reduce(MoneyTotal.ZERO, MoneyTotal::plus, MoneyTotal::plus);
+            long sum = 1_000 * AmountMinor.MAX + 1;
 
-            assertThat(total.minor()).isGreaterThan(1L << 53);
-            assertThat(total.toContractString()).isEqualTo("10000000000000000");
+            assertThat(sum).isGreaterThan(1L << 53);
+            assertThat(new MoneyTotal(BigInteger.valueOf(sum)).toContractString())
+                    .isEqualTo("10000000000000001");
             // A JavaScript number (a double) could not have held this exactly:
-            assertThat((long) (double) (total.minor() + 1)).isNotEqualTo(total.minor() + 1);
+            assertThat((long) (double) sum).isNotEqualTo(sum);
         }
 
         @Test
         @DisplayName("income minus expenses can be negative")
         void negativeTotals() {
-            MoneyTotal total = MoneyTotal.ZERO.plus(AmountMinor.of(100)).minus(AmountMinor.of(250));
+            MoneyTotal total = new MoneyTotal(BigInteger.valueOf(100)).minus(new MoneyTotal(BigInteger.valueOf(250)));
             assertThat(total.toContractString()).isEqualTo("-150");
-            assertThat(total.plus(new MoneyTotal(150))).isEqualTo(MoneyTotal.ZERO);
+            assertThat(total.minus(total)).isEqualTo(MoneyTotal.ZERO);
         }
 
         @Test
-        @DisplayName("overflow throws instead of wrapping")
-        void overflowThrows() {
-            MoneyTotal nearMax = new MoneyTotal(Long.MAX_VALUE);
-            MoneyTotal nearMin = new MoneyTotal(Long.MIN_VALUE);
-            assertThatThrownBy(() -> nearMax.plus(AmountMinor.of(1))).isInstanceOf(ArithmeticException.class);
-            assertThatThrownBy(() -> nearMin.minus(AmountMinor.of(1))).isInstanceOf(ArithmeticException.class);
-            assertThatThrownBy(() -> nearMax.plus(nearMax)).isInstanceOf(ArithmeticException.class);
+        @DisplayName("1,000,000 x 10^13, the most a user can have, is more than a long can hold")
+        void largerThanLong() {
+            BigInteger sum = BigInteger.valueOf(AmountMinor.MAX).multiply(BigInteger.valueOf(1_000_000));
+
+            assertThat(sum).isGreaterThan(BigInteger.valueOf(Long.MAX_VALUE));
+            assertThat(MoneyTotal.ZERO.minus(new MoneyTotal(sum)).toContractString())
+                    .isEqualTo("-10000000000000000000");
         }
     }
 
@@ -141,6 +140,17 @@ class ValueTypesTest {
                     .isInstanceOfSatisfying(
                             UnprocessableEntityException.class,
                             e -> assertThat(e.code()).isEqualTo("date-range-reversed"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"0000-12-31", "+10000-01-01", "-999999999-01-01", "+999999999-12-31"})
+        @DisplayName("rejects years outside 1 to 9999")
+        void yearOutOfRange(String text) {
+            LocalDate date = LocalDate.parse(text);
+            assertThatThrownBy(() -> DateRange.of(date, date))
+                    .isInstanceOfSatisfying(
+                            UnprocessableEntityException.class,
+                            e -> assertThat(e.code()).isEqualTo("date-out-of-range"));
         }
 
         @Test

@@ -61,3 +61,6 @@ frontend/src/api/schema.d.ts
 
 # jqwik stores failed samples locally to replay them first
 .jqwik-database
+
+# --- Session cookies for backend/http (IntelliJ HTTP client) ---
+http-client.private.env.json

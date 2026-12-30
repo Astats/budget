@@ -14,9 +14,12 @@ public record DateRange(LocalDate from, LocalDate to) {
     /**
      * Validates the range.
      *
-     * @throws UnprocessableEntityException {@code date-range-reversed} or {@code date-range-too-long}
+     * @throws UnprocessableEntityException {@code date-out-of-range}, {@code date-range-reversed} or
+     *     {@code date-range-too-long}
      */
     public DateRange {
+        requireInRange(from);
+        requireInRange(to);
         if (to.isBefore(from)) {
             throw new UnprocessableEntityException("date-range-reversed");
         }
@@ -27,6 +30,17 @@ public record DateRange(LocalDate from, LocalDate to) {
 
     public static DateRange of(LocalDate from, LocalDate to) {
         return new DateRange(from, to);
+    }
+
+    /**
+     * Java also reads years such as -0001 and +12026, which aren't {@code YYYY} (BUILD_PLAN §4.2).
+     *
+     * @throws UnprocessableEntityException {@code date-out-of-range}
+     */
+    public static void requireInRange(LocalDate date) {
+        if (date.getYear() < 1 || date.getYear() > 9999) {
+            throw new UnprocessableEntityException("date-out-of-range");
+        }
     }
 
     public boolean contains(LocalDate date) {

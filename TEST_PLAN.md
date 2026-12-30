@@ -164,8 +164,8 @@ accessible locator exists. Never CSS/XPath chains.
 - `MoneyParser`: valid inputs per currency exponent (JPY 0, EUR 2, KWD 3); rejects negative, zero, too many
   decimals, exponent notation, grouping separators, whitespace-only, > 10^13, NaN-like strings; `.` vs `,`
   styles. **jqwik:** `format(parse(x)) == canonical(x)` and `parse(format(n)) == n` for all valid `n`.
-- Totals: sums beyond `Long.MAX_VALUE` are impossible by limits, but sums beyond 2^53 serialize exactly as
-  strings (test with 1,000 × 10^13).
+- Totals: sums beyond 2^53 serialize exactly as strings (test with 1,000 × 10^13), and so do sums beyond
+  `Long.MAX_VALUE`, which the limits allow (1,000,000 × 10^13, ADR 0013).
 - `DateRange`: inclusive, reversed range rejected, > 10 years rejected.
 - Problem details: each exception type → status, `type`, `code`, `requestId`; never contains stack trace,
   exception class names or SQL (assert on the raw body).

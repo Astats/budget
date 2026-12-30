@@ -1,31 +1,23 @@
 package com.astats.budget.shared;
 
+import java.math.BigInteger;
+
 /**
- * A sum of amounts in one currency, in minor units, possibly negative (income minus expenses).
- * Overflow throws instead of wrapping. In JSON a total is a decimal string (contract type
- * {@code MoneyTotal}): sums can exceed 2^53, which a JavaScript number can't hold exactly.
+ * A sum of amounts in one currency, in minor units, possibly negative (income minus expenses). Not a
+ * {@code long}: a user may have 1,000,000 transactions of up to 10^13, which is more than fits. In JSON
+ * a total is a decimal string (contract type {@code MoneyTotal}), because a JavaScript number is exact
+ * only up to 2^53.
  */
-public record MoneyTotal(long minor) {
+public record MoneyTotal(BigInteger minor) {
 
-    public static final MoneyTotal ZERO = new MoneyTotal(0);
+    public static final MoneyTotal ZERO = new MoneyTotal(BigInteger.ZERO);
 
-    /** Adds an amount; throws ArithmeticException on overflow (impossible within the limits). */
-    public MoneyTotal plus(AmountMinor amount) {
-        return new MoneyTotal(Math.addExact(minor, amount.value()));
-    }
-
-    /** Throws ArithmeticException on overflow, never wraps. */
-    public MoneyTotal minus(AmountMinor amount) {
-        return new MoneyTotal(Math.subtractExact(minor, amount.value()));
-    }
-
-    /** Throws ArithmeticException on overflow, never wraps. */
-    public MoneyTotal plus(MoneyTotal other) {
-        return new MoneyTotal(Math.addExact(minor, other.minor));
+    public MoneyTotal minus(MoneyTotal other) {
+        return new MoneyTotal(minor.subtract(other.minor));
     }
 
     /** The contract representation: {@code "-123456"}. */
     public String toContractString() {
-        return Long.toString(minor);
+        return minor.toString();
     }
 }

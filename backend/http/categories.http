@@ -1,0 +1,33 @@
+### All categories
+GET {{host}}/api/v1/categories
+Cookie: __Host-SESSION={{session}}
+
+### Create a category
+POST {{host}}/api/v1/categories
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{ "kind": "expense", "name": "Books", "color": "#2563eb", "icon": "book" }
+
+> {%
+    client.global.set("categoryId", response.body.id);
+    client.global.set("categoryETag", response.headers.valueOf("ETag"));
+%}
+
+### Rename it
+PATCH {{host}}/api/v1/categories/{{categoryId}}
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+If-Match: {{categoryETag}}
+Content-Type: application/merge-patch+json
+
+{ "name": "Books and magazines" }
+
+> {% client.global.set("categoryETag", response.headers.valueOf("ETag")); %}
+
+### Delete it
+DELETE {{host}}/api/v1/categories/{{categoryId}}
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+If-Match: {{categoryETag}}
