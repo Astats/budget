@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -19,12 +21,16 @@ import com.astats.budget.shared.CurrentUser;
 import com.astats.budget.shared.DomainException;
 import com.astats.budget.shared.Kind;
 import com.astats.budget.transaction.internal.TransactionService.Changes;
+import com.astats.budget.transaction.internal.TransactionService.Filter;
 import com.astats.budget.transaction.internal.TransactionService.NewTransaction;
+import com.astats.budget.transaction.internal.TransactionService.Page;
+import com.astats.budget.transaction.internal.TransactionService.Sort;
 import com.astats.budget.transaction.internal.TransactionService.Transaction;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -45,11 +51,12 @@ class TransactionServiceTest {
     private static final Changes NO_CHANGES = new Changes(null, null, null, null, null, null);
 
     private final TransactionRepository repository = mock(TransactionRepository.class);
+    private final TransactionSearch search = mock(TransactionSearch.class);
     private final CategoryLookup categories = mock(CategoryLookup.class);
     private final IdempotencyKeys keys = mock(IdempotencyKeys.class);
     private final CurrentUser currentUser = mock(CurrentUser.class);
     private final TransactionService service = new TransactionService(
-            repository, categories, keys, currentUser, UUID::randomUUID, Clock.fixed(NOW, ZoneOffset.UTC));
+            repository, search, categories, keys, currentUser, UUID::randomUUID, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @BeforeEach
     void signedIn() {
@@ -71,6 +78,33 @@ class TransactionServiceTest {
         order.verify(categories).kindOf(FOOD);
         order.verify(repository).save(any());
         verifyNoInteractions(keys);
+    }
+
+    @Test
+    @DisplayName("looks for a page only if it can have transactions")
+    void listsPages() {
+        Filter filter = new Filter(null, List.of(), null, null, "");
+        Transaction last = new Transaction(UUID.randomUUID(), Kind.EXPENSE, 1250, "EUR", FOOD, DATE, "Lunch", 0);
+        when(search.count(USER, filter)).thenReturn(101L);
+        when(search.find(USER, filter, Sort.DATE_DESC, 50, 100)).thenReturn(List.of(last));
+
+        assertThat(service.list(filter, Sort.DATE_DESC, 2, 50)).isEqualTo(new Page(List.of(last), 101));
+        assertThat(service.list(filter, Sort.DATE_DESC, Integer.MAX_VALUE, 500)).isEqualTo(new Page(List.of(), 101));
+        verify(search, times(1)).find(any(), any(), any(), anyInt(), anyLong());
+    }
+
+    @Test
+    @DisplayName("refuses date ranges before it searches")
+    void invalidRanges() {
+        assertProblem(() -> list(DATE, DATE.minusDays(1)), "date-range-reversed");
+        assertProblem(() -> list(DATE, DATE.plusYears(10)), "date-range-too-long");
+        assertProblem(() -> list(LocalDate.MAX, null), "date-out-of-range");
+        assertProblem(() -> list(null, LocalDate.of(0, 12, 31)), "date-out-of-range");
+        verifyNoInteractions(search);
+    }
+
+    private void list(LocalDate from, LocalDate to) {
+        service.list(new Filter(null, List.of(), from, to, ""), Sort.DATE_DESC, 0, 50);
     }
 
     @Test

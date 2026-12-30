@@ -531,3 +531,38 @@ through `Idempotency-Key`.
 **Explore further**
 - In `psql`, start a transaction, insert a key and don't commit. Insert the same key in a second session, then
   try `COMMIT` and `ROLLBACK` in the first. What does the second session report in each case, and why?
+
+## Step 1.6 — Transaction queries (2026-12-30)
+
+**What was built:** `GET /transactions` with filters, literal text search in notes, eight sort orders and pages.
+
+**Concepts used**
+- Bind parameter: the value travels separately from the SQL, so it can never become SQL. Column names and
+  directions can't be bound; they come from a fixed list (`TransactionSearch.orderBy`).
+- Escaping for `LIKE`: binding stops SQL injection, but `%`, `_` and `\` would still be wildcards inside the
+  value. That needs escaping as well (`TransactionSearch.escapeLike`).
+- Tie-breaker: SQL promises no order among equal rows. A unique last sort key makes pages reliable.
+- Incremental sort: the index delivers rows by date, and Postgres sorts only the few rows of the same day by
+  id. With a `LIMIT` it stops after one page.
+- Testing against a model: `TransactionListIT` filters and sorts the same rows in Java for all 32 filter
+  combinations and 8 orders, and compares the result.
+
+**Decisions and trade-offs:** [ADR 0012](adr/0012-transaction-list-with-jdbcclient.md).
+
+**Gotchas hit**
+- Spring converts a query parameter to an enum by its Java name (`INCOME`), not its contract value
+  (`income`). The generator writes converters for that, but they must be imported
+  (`EnumParameterConfiguration`).
+- Java's `UUID.compareTo` treats the halves as signed numbers, so its order differs from Postgres's. The
+  test compares ids as text.
+- The test that checks which operations take ids looked only at paths and bodies. It now also covers query
+  parameters.
+
+**Official docs**
+- [PostgreSQL — Using EXPLAIN](https://www.postgresql.org/docs/18/using-explain.html)
+- [PostgreSQL — Pattern matching](https://www.postgresql.org/docs/18/functions-matching.html#FUNCTIONS-LIKE)
+- [Spring — JdbcClient](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html#jdbc-JdbcClient)
+
+**Explore further**
+- Page 1,000 has to read everything before it. How would "50 transactions older than this one"
+  (keyset pagination) look in SQL, and which feature of our list would it make impossible?

@@ -28,7 +28,7 @@ class ObjectLevelAuthorizationIT {
     private static final String API = "/api/v1/";
 
     /**
-     * A request with ids of the victim: the categories {@code $food} (active) and {@code $deleted}, the
+     * A request with ids of the victim: the categories {@code $food}, {@code $housing} (active) and {@code $deleted}, the
      * transactions {@code $rent} (active) and {@code $undone} (deleted). The sender's own are {@code $own}
      * (category) and {@code $mine} (transaction).
      */
@@ -64,6 +64,8 @@ class ObjectLevelAuthorizationIT {
                         null,
                         "{\"kind\":\"expense\",\"ids\":[$all]}",
                         422),
+                // An unknown category matches nothing.
+                new Attempt("listTransactions", HttpMethod.GET, "transactions?categoryId=$housing", null, null, 200),
                 new Attempt("createTransaction", HttpMethod.POST, "transactions", null, transaction("$food"), 404),
                 new Attempt("getTransaction", HttpMethod.GET, "transactions/$rent", null, null, 404),
                 new Attempt(
@@ -138,6 +140,7 @@ class ObjectLevelAuthorizationIT {
         Reply reply = send(bob, attempt);
 
         assertThat(reply.status()).as(reply.body()).isEqualTo(attempt.status());
+        assertThat(reply.body()).doesNotContain(transactionOf(alice, "rent"));
         assertThat(dataOf(alice)).isEqualTo(before);
     }
 
@@ -163,6 +166,7 @@ class ObjectLevelAuthorizationIT {
                 .map(entry -> "\"" + entry.getValue() + "\"")
                 .toList();
         return template.replace("$food", victims.get("Food"))
+                .replace("$housing", victims.get("Housing"))
                 .replace("$deleted", victims.get("Shopping"))
                 .replace("$own", idsByName(sender).get("Transport"))
                 .replace("$rent", transactionOf(alice, "rent"))
