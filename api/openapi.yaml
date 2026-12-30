@@ -36,6 +36,10 @@ tags:
     description: >-
       The user's income and expense categories. An id that doesn't exist and one that belongs to
       another user give the same answer.
+  - name: transactions
+    description: >-
+      The user's income and expenses. As with categories, another user's id looks like one that doesn't
+      exist.
 
 # Default for every operation: a signed-in session. Public operations override with `security: []`;
 # unsafe operations list `session` and `csrf` together.
@@ -515,6 +519,233 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /api/v1/transactions:
+    post:
+      tags: [transactions]
+      operationId: createTransaction
+      summary: Create a transaction
+      description: >-
+        With an `Idempotency-Key`, a retry of the same request gets the first response again, even if the
+        transaction has changed since. Failed requests are not remembered.
+      security:
+        - session: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionCreate'
+      responses:
+        '201':
+          description: The new transaction.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: >-
+            `category-not-found`: the category doesn't exist, is deleted, or belongs to another user.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: >-
+            `idempotency-in-progress`: the first request with this key is still running; try again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: >-
+            `unknown-currency`: not an ISO 4217 currency with minor units. `date-out-of-range`: the year
+            is not within 1 to 9999. `category-kind-mismatch`: the category has another kind.
+            `too-many-transactions`: the user already has 1,000,000 transactions.
+            `idempotency-key-reused`: the key belongs to a request with other content.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/transactions/{transactionId}:
+    parameters:
+      - $ref: '#/components/parameters/TransactionId'
+    get:
+      tags: [transactions]
+      operationId: getTransaction
+      summary: One transaction
+      responses:
+        '200':
+          description: The transaction.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags: [transactions]
+      operationId: updateTransaction
+      summary: Change a transaction
+      description: >-
+        JSON merge patch (RFC 7396): absent properties stay as they are. Only `note` can be removed, with
+        `null`. To change the kind, also send a category of the new kind.
+      security:
+        - session: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/TransactionPatch'
+      responses:
+        '200':
+          description: The changed transaction.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: >-
+            `not-found`: the transaction doesn't exist, is deleted, or belongs to another user.
+            `category-not-found`: the same for the category.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: >-
+            `unknown-currency`: not an ISO 4217 currency with minor units. `date-out-of-range`: the year
+            is not within 1 to 9999. `category-kind-mismatch`: the category has another kind.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags: [transactions]
+      operationId: deleteTransaction
+      summary: Delete a transaction
+      description: Can be undone with `restore`.
+      security:
+        - session: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/transactions/{transactionId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/TransactionId'
+    post:
+      tags: [transactions]
+      operationId: restoreTransaction
+      summary: Undo deleting a transaction
+      description: Does nothing if the transaction isn't deleted.
+      security:
+        - session: []
+          csrf: []
+      responses:
+        '200':
+          description: The transaction.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            `category-deleted`: its category has been deleted since; restore that first.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: >-
+            `too-many-transactions`: the user already has 1,000,000 transactions.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
 components:
   securitySchemes:
     session:
@@ -534,6 +765,13 @@ components:
   parameters:
     CategoryId:
       name: categoryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TransactionId:
+      name: transactionId
       in: path
       required: true
       schema:
@@ -926,6 +1164,75 @@ components:
           format: int32
           minimum: 0
           description: Not counting deleted transactions, which move too.
+
+    Note:
+      type: string
+      description: Plain text, empty if there is none. No control characters except tabs and line breaks.
+      maxLength: 500
+      pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$'
+      examples: ['Weekly shopping']
+
+    Transaction:
+      type: object
+      additionalProperties: false
+      required: [id, kind, amountMinor, currency, categoryId, date, note]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/Kind'
+        amountMinor:
+          $ref: '#/components/schemas/AmountMinor'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        categoryId:
+          type: string
+          format: uuid
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        note:
+          $ref: '#/components/schemas/Note'
+
+    TransactionCreate:
+      type: object
+      additionalProperties: false
+      required: [kind, amountMinor, currency, categoryId, date]
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind'
+        amountMinor:
+          $ref: '#/components/schemas/AmountMinor'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        categoryId:
+          type: string
+          format: uuid
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        note:
+          $ref: '#/components/schemas/Note'
+
+    TransactionPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind'
+        amountMinor:
+          $ref: '#/components/schemas/AmountMinor'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        categoryId:
+          type: string
+          format: uuid
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        note:
+          type: [string, 'null']
+          description: As in `Note`; `null` removes the note.
+          maxLength: 500
+          pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$'
 
     CurrencyCode:
       type: string

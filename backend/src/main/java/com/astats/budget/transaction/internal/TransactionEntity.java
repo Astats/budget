@@ -122,9 +122,31 @@ class TransactionEntity {
         return deletedAt;
     }
 
+    void change(
+            Kind newKind,
+            AmountMinor newAmount,
+            CurrencyCode newCurrency,
+            UUID newCategoryId,
+            LocalDate newDate,
+            String newNote,
+            Instant now) {
+        this.kind = newKind;
+        this.amountMinor = newAmount.value();
+        this.currency = newCurrency.code();
+        this.categoryId = newCategoryId;
+        this.date = newDate;
+        this.note = newNote;
+        this.updatedAt = now;
+    }
+
     /** Soft delete: the row stays, and every normal query skips it (BUILD_PLAN §4.2). */
     void delete(Instant now) {
         this.deletedAt = now;
+        this.updatedAt = now;
+    }
+
+    void restore(Instant now) {
+        this.deletedAt = null;
         this.updatedAt = now;
     }
 }

@@ -493,3 +493,41 @@ refresh tokens are thrown away, because nothing needs them.
 **Explore further**
 - Remove `categories.lockAll(userId)` from `CategoryService.lock()` and run `CategoryApiIT`. Which tests fail,
   with which status, and why does the duplicate name still not get into the database?
+
+## Step 1.5 — Transactions API (2026-12-27)
+
+**What was built:** the endpoints to create, read, change, delete and restore transactions, with safe retries
+through `Idempotency-Key`.
+
+**Concepts used**
+- Idempotency key: the client names its request, and the server remembers the answer under that name. It
+  works because key and transaction commit together (`IdempotencyKeys`).
+- `INSERT … ON CONFLICT DO NOTHING` as a lock: Postgres can't tell whether a key conflicts until the other
+  transaction ends, so it waits. No separate lock is needed.
+- `lock_timeout`: limits the wait for a lock, while `statement_timeout` limits the whole statement.
+  `SET LOCAL` ends with the transaction, so a pooled connection isn't affected later.
+- Shared and exclusive locks: many transactions can hold the category lock in shared mode, but a category
+  change needs it alone (`CategoryLookup.holdCategories`).
+- `SELECT … FOR UPDATE`: two restores of the same transaction run one after the other, and the second one
+  sees that there is nothing left to do (`TransactionRepository.findForRestore`).
+- Jackson mixin: annotations for a class you can't edit, here a generated one (`TransactionPatchMixin`).
+
+**Decisions and trade-offs:** [ADR 0011](adr/0011-idempotency-keys-in-the-same-transaction.md).
+
+**Gotchas hit**
+- A row lock on the category would not be enough. Deleting a category first checks whether it is in use, and
+  only then waits for the row. By then the check is out of date.
+- Jackson is lenient by default: it reads 12.5 as 12, and a timestamp as a date. For money that is silent
+  corruption, so it is now an error (`application.yaml`).
+- Spring doesn't translate the SQL state for a lock timeout (`55P03`), so the first version answered 500.
+  Only a test that really held the key showed it.
+- Java's `LocalDate` accepts the years -0001 and +12026, which the contract's format doesn't.
+
+**Official docs**
+- [PostgreSQL — Explicit locking](https://www.postgresql.org/docs/18/explicit-locking.html)
+- [PostgreSQL — INSERT … ON CONFLICT](https://www.postgresql.org/docs/18/sql-insert.html#SQL-ON-CONFLICT)
+- [RFC 7396 — JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396)
+
+**Explore further**
+- In `psql`, start a transaction, insert a key and don't commit. Insert the same key in a second session, then
+  try `COMMIT` and `ROLLBACK` in the first. What does the second session report in each case, and why?

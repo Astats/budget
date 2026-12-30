@@ -25,11 +25,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @ApiTest
 class ObjectLevelAuthorizationIT {
 
-    private static final String CATEGORIES = "/api/v1/categories/";
+    private static final String API = "/api/v1/";
 
     /**
-     * A request with ids of the victim, which appear as {@code $food}, {@code $housing} (active) and
-     * {@code $deleted}; {@code $own} is a category of whoever sends it.
+     * A request with ids of the victim: the categories {@code $food} (active) and {@code $deleted}, the
+     * transactions {@code $rent} (active) and {@code $undone} (deleted). The sender's own are {@code $own}
+     * (category) and {@code $mine} (transaction).
      */
     private record Attempt(String operation, HttpMethod method, String path, String ifMatch, String json, int status) {
 
@@ -41,20 +42,46 @@ class ObjectLevelAuthorizationIT {
 
     static Stream<Attempt> attempts() {
         return Stream.of(
-                new Attempt("getCategory", HttpMethod.GET, "$food", null, null, 404),
-                new Attempt("updateCategory", HttpMethod.PATCH, "$food", "\"0\"", "{\"name\":\"Mine now\"}", 404),
-                new Attempt("deleteCategory", HttpMethod.DELETE, "$food", "\"0\"", null, 404),
-                new Attempt("restoreCategory", HttpMethod.POST, "$deleted/restore", null, null, 404),
-                new Attempt("reassignCategory", HttpMethod.POST, "$food/reassign", null, target("$own"), 404),
-                new Attempt("reassignCategory", HttpMethod.POST, "$own/reassign", null, target("$food"), 404),
+                new Attempt("getCategory", HttpMethod.GET, "categories/$food", null, null, 404),
+                new Attempt(
+                        "updateCategory",
+                        HttpMethod.PATCH,
+                        "categories/$food",
+                        "\"0\"",
+                        "{\"name\":\"Mine now\"}",
+                        404),
+                new Attempt("deleteCategory", HttpMethod.DELETE, "categories/$food", "\"0\"", null, 404),
+                new Attempt("restoreCategory", HttpMethod.POST, "categories/$deleted/restore", null, null, 404),
+                new Attempt(
+                        "reassignCategory", HttpMethod.POST, "categories/$food/reassign", null, target("$own"), 404),
+                new Attempt(
+                        "reassignCategory", HttpMethod.POST, "categories/$own/reassign", null, target("$food"), 404),
                 // The answer for any list that isn't exactly the caller's own (TEST_PLAN §4.3).
                 new Attempt(
                         "reorderCategories",
                         HttpMethod.PUT,
-                        "order",
+                        "categories/order",
                         null,
                         "{\"kind\":\"expense\",\"ids\":[$all]}",
-                        422));
+                        422),
+                new Attempt("createTransaction", HttpMethod.POST, "transactions", null, transaction("$food"), 404),
+                new Attempt("getTransaction", HttpMethod.GET, "transactions/$rent", null, null, 404),
+                new Attempt(
+                        "updateTransaction", HttpMethod.PATCH, "transactions/$rent", "\"0\"", "{\"note\":\"x\"}", 404),
+                new Attempt(
+                        "updateTransaction",
+                        HttpMethod.PATCH,
+                        "transactions/$mine",
+                        "\"0\"",
+                        "{\"categoryId\":\"$food\"}",
+                        404),
+                new Attempt("deleteTransaction", HttpMethod.DELETE, "transactions/$rent", "\"0\"", null, 404),
+                new Attempt("restoreTransaction", HttpMethod.POST, "transactions/$undone/restore", null, null, 404));
+    }
+
+    private static String transaction(String categoryId) {
+        return """
+                {"kind":"expense","amountMinor":100,"currency":"EUR","categoryId":"%s","date":"2026-01-31"}""".formatted(categoryId);
     }
 
     private static String target(String id) {
@@ -81,10 +108,15 @@ class ObjectLevelAuthorizationIT {
                 alice.userId(),
                 () -> jdbc.sql("UPDATE categories SET deleted_at = now() WHERE name = 'Shopping'")
                         .update());
-        users.as(alice.userId(), () -> jdbc.sql("""
-                        INSERT INTO transactions (id, user_id, kind, amount_minor, currency, category_id, date)
-                        SELECT gen_random_uuid(), user_id, kind, 100, 'EUR', id, DATE '2026-01-31'
-                        FROM categories WHERE name = 'Housing'""").update());
+        for (Browser user : List.of(alice, bob)) {
+            users.as(user.userId(), () -> jdbc.sql("""
+                            INSERT INTO transactions
+                                (id, user_id, kind, amount_minor, currency, category_id, date, note, deleted_at)
+                            SELECT gen_random_uuid(), user_id, kind, 100, 'EUR', id, DATE '2026-01-31', note,
+                                CASE WHEN note = 'undone' THEN now() END
+                            FROM categories, (VALUES ('rent'), ('undone')) notes (note)
+                            WHERE name = 'Housing'""").update());
+        }
     }
 
     @Test
@@ -122,8 +154,7 @@ class ObjectLevelAuthorizationIT {
     private Reply send(Browser sender, Attempt attempt) {
         Map<String, String> victims = idsByName(alice);
         String json = attempt.json() == null ? null : fill(attempt.json(), sender, victims);
-        return sender.send(
-                attempt.method(), CATEGORIES + fill(attempt.path(), sender, victims), attempt.ifMatch(), json);
+        return sender.send(attempt.method(), API + fill(attempt.path(), sender, victims), attempt.ifMatch(), json);
     }
 
     private String fill(String template, Browser sender, Map<String, String> victims) {
@@ -134,6 +165,9 @@ class ObjectLevelAuthorizationIT {
         return template.replace("$food", victims.get("Food"))
                 .replace("$deleted", victims.get("Shopping"))
                 .replace("$own", idsByName(sender).get("Transport"))
+                .replace("$rent", transactionOf(alice, "rent"))
+                .replace("$undone", transactionOf(alice, "undone"))
+                .replace("$mine", transactionOf(sender, "rent"))
                 .replace("$all", String.join(",", all));
     }
 
@@ -146,6 +180,15 @@ class ObjectLevelAuthorizationIT {
                         .list()
                         .stream()
                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
+    }
+
+    private String transactionOf(Browser user, String note) {
+        return users.as(
+                user.userId(),
+                () -> jdbc.sql("SELECT id::text FROM transactions WHERE note = ?")
+                        .param(note)
+                        .query(String.class)
+                        .single());
     }
 
     private String dataOf(Browser user) {

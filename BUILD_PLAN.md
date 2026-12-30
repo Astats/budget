@@ -1129,7 +1129,10 @@ repo and CI.
   per-user lock, the null check or the deleted-rows filter each makes tests fail. Also done: 64 KB body
   limit (413) and automatic contract validation of API test exchanges. Checked in an isolated Compose
   stack through Caddy (app image from a host jar, as in 1.2). ADR 0010.
-- [ ] 1.5 Transactions API (CRUD)
+- [x] 1.5 Transactions API (CRUD) — 2026-12-27 — No new dependencies. 145 unit + 323 integration tests. Removing the shared
+  category lock, the row lock for restoring or the comparison of request hashes each makes tests fail. JSON
+  is now read strictly for the whole API (no fractions or strings as integers, no timestamps as dates). Not
+  run in the Compose stack: no change to topology, roles or migrations. ADR 0011.
 - [ ] 1.6 Transaction queries
 - [ ] 1.7 Reports API
 - [ ] 🏁 M0 tagged `v0.0.1`
@@ -1182,6 +1185,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-27 — ADR 0011: an idempotency key commits together with its transaction and response; each user's
+  requests delete that user's expired keys; a lock wait over 2 s is 409 `idempotency-in-progress`.
 - 2026-12-23 — ADR 0010: `transaction` implements `category`'s `CategoryUsage`; category changes take an
   advisory lock per user; explicit JSON nulls are a 400.
 - 2026-12-23 — ADR 0009: the session keeps only the user; access and refresh tokens are discarded; redirects
@@ -1207,16 +1212,15 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
-- Step 1.5: take the category lock in shared mode when creating or restoring a transaction, and allow
-  `"note": null` in a patch, which the API-wide null check rejects (ADR 0010).
 - Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.
 - Phase 2: list items carry no version, so the SPA needs a `GET` before each change. If that hurts, add
   `version` to the list schemas.
 - Step 2.1: the SPA must handle `/?sign-in=failed` and the page `/signed-out` (return path after logout).
 - Step 1.6: under RLS the app can't use the trigram index on `note` (`ILIKE` is not leakproof; ADR 0008).
   Keep it and accept filtering the user's rows (38 ms for 50,000), or drop it.
-- Step 1.5 / 3.2: purging expired idempotency keys and import jobs works across users, which RLS denies
-  to `budget_app`. Options: a narrow `SECURITY DEFINER` function, a purge role, or purging per user.
+- Step 3.2: expired import jobs can't be purged across users by `budget_app` (RLS). Purge per user, as for
+  idempotency keys (ADR 0011), or use a `SECURITY DEFINER` function or a purge role.
+- Step 3.2: `IdempotencyKeys` is internal to `transaction`; the import commit needs it too.
 - With Spring Boot ≥ 4.2.1, remove the Tomcat constraint from `build.gradle.kts`.
 - After 2026-12-24: raise `minimumReleaseAge` in `pnpm-workspace.yaml` to `10080` (7 days) and remove
   the `--exclude-rule ...pnpm-minimum-release-age` from the Semgrep job in `ci.yml` (ADR 0006).

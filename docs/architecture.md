@@ -28,8 +28,8 @@ origin.
 |---|---|---|---|
 | `shared` | Money types, ids, `Clock`, problem details, request id, tenancy (`CurrentUser`, RLS setting), web/Jackson config | value types, exceptions, `CurrentUser` | — |
 | `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | event `UserRegistered` | `shared` |
-| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryUsage` (implemented by `transaction`, ADR 0010) | `shared`, `account` (listens to `UserRegistered` to seed) |
-| `transaction` | Transactions CRUD, queries, idempotency | `TransactionService`, `TransactionQuery` | `shared`, `category` (API only) |
+| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryLookup`, `CategoryUsage` (implemented by `transaction`, ADR 0010) | `shared`, `account` (listens to `UserRegistered` to seed) |
+| `transaction` | Transactions CRUD, queries, idempotency | nothing yet; `transfer` will need some of it (Phase 3) | `shared`, `category` (API only) |
 | `reporting` | Totals, by-category, monthly (read-only SQL) | `ReportService` | `shared` |
 | `transfer` | CSV import/export, JSON export/restore | `TransferService` | `shared`, `category`, `transaction` (APIs only) |
 
@@ -93,7 +93,7 @@ frontend/src/
 | Pagination | `page` (0-based), `size` (default 50, max 500) → `{ "items": [...], "page", "size", "totalItems" }` |
 | Sorting | `sort=<key>,<asc|desc>` with allow-listed keys |
 | Concurrency | `ETag: "<version>"` on single-resource responses; `If-Match` required on `PATCH`/`DELETE`/`PUT` of versioned resources (428 if missing, 412 if stale) |
-| Idempotency | `Idempotency-Key` (UUID) on `POST /transactions` and `POST /imports/{id}/commit`; stored 24 h per user |
+| Idempotency | `Idempotency-Key` (UUID) on `POST /transactions` and `POST /imports/{id}/commit`; stored 24 h per user; only successes are stored (ADR 0011) |
 | Errors | RFC 9457: `type` (`urn:budget:problem:<code>`), `title`, `status`, `code`, `requestId`, optional `errors[]` (`{ field, code }`) |
 | Status codes | 200, 201 (+`Location`), 204, 400, 401, 403 (CSRF only), 404 (also for other users' ids), 409, 412, 413, 415, 422, 428, 429 (+`Retry-After`), 503 |
 | Security | Cookie session + `X-XSRF-TOKEN` header on unsafe methods; no `userId` in any path or body |
