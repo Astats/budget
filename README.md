@@ -8,7 +8,7 @@ It is a server-centric rebuild of [IWA-2](../IWA-2) (a local-first, encrypted, o
 are the same; the architecture is deliberately different, because the goal of this project is to **learn
 cloud-native Java, AWS, containers and Kubernetes** by building something real end to end.
 
-> **Status:** planning complete, nothing built yet. An AI coding agent builds it step by step from
+> **Status:** the backend API is complete (Phase 1); the web UI comes next (Phase 2). An AI coding agent builds it step by step from
 > [BUILD_PLAN.md](BUILD_PLAN.md). Progress is tracked in [BUILD_PLAN.md §10](BUILD_PLAN.md#10-progress-tracker).
 
 ## Documents
@@ -65,6 +65,18 @@ cd backend
 
 Health: `http://localhost:8081/actuator/health/liveness`. Adding a dependency: see
 [ADR 0002](docs/adr/0002-backend-build-conventions.md#consequences).
+
+### Example requests (`backend/http/`)
+
+The `.http` files run in IntelliJ's HTTP client (environment `dev` for `bootTestRun`, `stack` for Compose).
+Sign in with the browser, copy the cookies `__Host-SESSION` and `XSRF-TOKEN` from its developer tools, and
+save them in `backend/http/http-client.private.env.json`, which Git ignores:
+
+```json
+{ "dev": { "session": "…", "csrf": "…" } }
+```
+
+Some requests use values from the ones above them, so run each file from the top.
 
 ## Frontend (`frontend/`)
 

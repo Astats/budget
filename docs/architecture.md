@@ -30,7 +30,7 @@ origin.
 | `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | event `UserRegistered` | `shared` |
 | `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryLookup`, `CategoryUsage` (implemented by `transaction`, ADR 0010) | `shared`, `account` (listens to `UserRegistered` to seed) |
 | `transaction` | Transactions CRUD, queries, idempotency | nothing yet; `transfer` will need some of it (Phase 3) | `shared`, `category` (API only) |
-| `reporting` | Totals, by-category, monthly (read-only SQL) | `ReportService` | `shared` |
+| `reporting` | Totals, by-category, monthly (read-only SQL, ADR 0013) | nothing | `shared` (and the `transactions` table) |
 | `transfer` | CSV import/export, JSON export/restore | `TransferService` | `shared`, `category`, `transaction` (APIs only) |
 
 Inside each module: `web` (controllers implementing generated API interfaces, DTO mapping), `internal`
@@ -101,7 +101,7 @@ frontend/src/
 
 ### 4.2 Shared schemas (in `api/openapi.yaml` `components`)
 
-`Problem`, `FieldError`, `PageMeta`, `Kind` (`income|expense`), `CurrencyCode` (pattern `^[A-Z]{3}$`),
+`Problem`, `FieldError`, `Kind` (`income|expense`), `CurrencyCode` (pattern `^[A-Z]{3}$`),
 `LocalDate` (format `date`), `AmountMinor` (int64, 1…10000000000000), `MoneyTotal` (string, pattern
 `^-?[0-9]+$`), `Category`, `CategoryCreate`, `CategoryPatch`, `Transaction`, `TransactionCreate`,
 `TransactionPatch`, `TransactionPage`, `Settings`, `Me`, `PeriodTotals`, `CategoryTotal`, `MonthlyTotal`,
@@ -133,9 +133,9 @@ frontend/src/
 | `PATCH /api/v1/transactions/{id}` | session + CSRF + If-Match | Merge-patch |
 | `DELETE /api/v1/transactions/{id}` | session + CSRF + If-Match | Soft delete (204) |
 | `POST /api/v1/transactions/{id}/restore` | session + CSRF | Undo delete |
-| `GET /api/v1/reports/totals` | session | `dateFrom`, `dateTo` → per-currency income/expense/balance |
-| `GET /api/v1/reports/by-category` | session | `dateFrom`, `dateTo`, `kind` → per category and currency |
-| `GET /api/v1/reports/monthly` | session | `months` (≤ 24), `currency` → income vs expense per month |
+| `GET /api/v1/reports/totals` | session | `dateFrom`, `dateTo` (both required) → per-currency income/expense/balance |
+| `GET /api/v1/reports/by-category` | session | `dateFrom`, `dateTo`, `kind` (all required) → per category and currency |
+| `GET /api/v1/reports/monthly` | session | `months` (≤ 24, default 12), `currency` (required) → income vs expense per month, up to the current month in UTC |
 | `POST /api/v1/imports` | session + CSRF | Multipart CSV upload → `ImportJob` preview (201) |
 | `GET /api/v1/imports/{id}` | session | Job status and summary |
 | `GET /api/v1/imports/{id}/errors.csv` | session | Row errors as CSV |

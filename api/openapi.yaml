@@ -40,6 +40,9 @@ tags:
     description: >-
       The user's income and expenses. As with categories, another user's id looks like one that doesn't
       exist.
+  - name: reports
+    description: >-
+      Sums of the user's transactions, without deleted ones. Currencies are never added together.
 
 # Default for every operation: a signed-in session. Public operations override with `security: []`;
 # unsafe operations list `session` and `csrf` together.
@@ -834,6 +837,140 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /api/v1/reports/totals:
+    get:
+      tags: [reports]
+      operationId: getTotals
+      summary: Income, expenses and balance
+      description: One item for each currency with transactions in the period, ordered by currency.
+      parameters:
+        - name: dateFrom
+          in: query
+          required: true
+          description: First day, inclusive.
+          schema:
+            $ref: '#/components/schemas/LocalDate'
+        - name: dateTo
+          in: query
+          required: true
+          description: Last day, inclusive. The range is at most 10 years.
+          schema:
+            $ref: '#/components/schemas/LocalDate'
+      responses:
+        '200':
+          description: The totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PeriodTotalsList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: >-
+            `date-range-reversed`: `dateTo` is before `dateFrom`. `date-range-too-long`: more than 10 years.
+            `date-out-of-range`: the year is not within 1 to 9999.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/reports/by-category:
+    get:
+      tags: [reports]
+      operationId: getTotalsByCategory
+      summary: Totals by category
+      description: >-
+        One item for each category and currency with transactions in the period, ordered by currency, then
+        from the largest total to the smallest.
+      parameters:
+        - name: dateFrom
+          in: query
+          required: true
+          description: First day, inclusive.
+          schema:
+            $ref: '#/components/schemas/LocalDate'
+        - name: dateTo
+          in: query
+          required: true
+          description: Last day, inclusive. The range is at most 10 years.
+          schema:
+            $ref: '#/components/schemas/LocalDate'
+        - name: kind
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Kind'
+      responses:
+        '200':
+          description: The totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryTotalList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: >-
+            `date-range-reversed`: `dateTo` is before `dateFrom`. `date-range-too-long`: more than 10 years.
+            `date-out-of-range`: the year is not within 1 to 9999.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/reports/monthly:
+    get:
+      tags: [reports]
+      operationId: getMonthlyTotals
+      summary: Income and expenses by month
+      description: >-
+        One item for each of the last months, oldest first, including those without transactions. The last
+        one is the current month in UTC, up to its last day.
+      parameters:
+        - name: months
+          in: query
+          required: false
+          description: Number of months, including the current one.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 24
+            default: 12
+        - name: currency
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/CurrencyCode'
+      responses:
+        '200':
+          description: The months.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyTotalList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: >-
+            `unknown-currency`: not an ISO 4217 currency with minor units.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
 components:
   securitySchemes:
     session:
@@ -911,48 +1048,72 @@ components:
   responses:
     BadRequest:
       description: '`validation-failed` (see `errors`) or `malformed-json`.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     Unauthorized:
       description: '`unauthenticated`: no session, or it has expired.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     Forbidden:
       description: '`invalid-csrf-token`: the `X-XSRF-TOKEN` header is missing or wrong.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     NotFound:
       description: '`not-found`: it doesn''t exist, is deleted, or belongs to another user.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     PayloadTooLarge:
       description: '`payload-too-large`: the body is larger than 64 KB.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     PreconditionFailed:
       description: '`precondition-failed`: `If-Match` is stale, the resource has changed since.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     PreconditionRequired:
       description: '`precondition-required`: the `If-Match` header is missing.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     UnsupportedMediaType:
       description: '`unsupported-media-type`: the body is not JSON.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
       content:
         application/problem+json:
           schema:
@@ -960,6 +1121,8 @@ components:
     TooManyRequests:
       description: '`rate-limited`: too many requests by this user.'
       headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
       content:
@@ -1091,27 +1254,6 @@ components:
           type: string
           pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
           examples: ['too-large']
-
-    PageMeta:
-      type: object
-      description: Paging fields; every page schema has these plus `items`.
-      additionalProperties: false
-      required: [page, size, totalItems]
-      properties:
-        page:
-          type: integer
-          format: int32
-          minimum: 0
-          description: 0-based page index.
-        size:
-          type: integer
-          format: int32
-          minimum: 1
-          maximum: 500
-        totalItems:
-          type: integer
-          format: int64
-          minimum: 0
 
     Kind:
       type: string
@@ -1284,7 +1426,7 @@ components:
 
     TransactionPage:
       type: object
-      description: '`PageMeta` plus `items`.'
+      description: Every page has these properties.
       additionalProperties: false
       required: [items, page, size, totalItems]
       properties:
@@ -1355,6 +1497,79 @@ components:
           description: As in `Note`; `null` removes the note.
           maxLength: 500
           pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$'
+
+    PeriodTotals:
+      type: object
+      additionalProperties: false
+      required: [currency, income, expense, balance]
+      properties:
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        income:
+          $ref: '#/components/schemas/MoneyTotal'
+        expense:
+          $ref: '#/components/schemas/MoneyTotal'
+        balance:
+          $ref: '#/components/schemas/MoneyTotal'
+          description: Income minus expenses; only this one can be negative.
+
+    PeriodTotalsList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PeriodTotals'
+
+    CategoryTotal:
+      type: object
+      additionalProperties: false
+      required: [categoryId, currency, total]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        total:
+          $ref: '#/components/schemas/MoneyTotal'
+
+    CategoryTotalList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryTotal'
+
+    MonthlyTotal:
+      type: object
+      additionalProperties: false
+      required: [month, income, expense]
+      properties:
+        month:
+          type: string
+          description: Calendar month `YYYY-MM`.
+          pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+          examples: ['2026-12']
+        income:
+          $ref: '#/components/schemas/MoneyTotal'
+        expense:
+          $ref: '#/components/schemas/MoneyTotal'
+
+    MonthlyTotalList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonthlyTotal'
 
     CurrencyCode:
       type: string

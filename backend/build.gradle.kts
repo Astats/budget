@@ -106,6 +106,7 @@ testing {
                 implementation(libs.spring.boot.micrometer.metrics.test)
                 implementation(libs.spring.boot.testcontainers)
                 implementation(libs.spring.modulith.starter.test)
+                implementation(libs.jqwik)
                 implementation(libs.openapi.request.validator.core)
                 implementation(libs.testcontainers.postgresql)
                 implementation(libs.testcontainers.keycloak) {

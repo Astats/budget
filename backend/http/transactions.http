@@ -1,0 +1,45 @@
+### Find an expense category to use below
+GET {{host}}/api/v1/categories
+Cookie: __Host-SESSION={{session}}
+
+> {% client.global.set("foodId", response.body.items.find(category => category.kind === "expense").id); %}
+
+### Create a transaction (repeating a request with the same Idempotency-Key creates nothing new)
+POST {{host}}/api/v1/transactions
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+Idempotency-Key: {{$random.uuid}}
+Content-Type: application/json
+
+{ "kind": "expense", "amountMinor": 1250, "currency": "EUR", "categoryId": "{{foodId}}", "date": "2026-12-30", "note": "Weekly shopping" }
+
+> {%
+    client.global.set("transactionId", response.body.id);
+    client.global.set("transactionETag", response.headers.valueOf("ETag"));
+%}
+
+### Search
+GET {{host}}/api/v1/transactions?kind=expense&dateFrom=2026-12-01&dateTo=2026-12-31&q=shopping&sort=amount,desc&size=20
+Cookie: __Host-SESSION={{session}}
+
+### Change the amount
+PATCH {{host}}/api/v1/transactions/{{transactionId}}
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+If-Match: {{transactionETag}}
+Content-Type: application/merge-patch+json
+
+{ "amountMinor": 1399 }
+
+> {% client.global.set("transactionETag", response.headers.valueOf("ETag")); %}
+
+### Delete it
+DELETE {{host}}/api/v1/transactions/{{transactionId}}
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+If-Match: {{transactionETag}}
+
+### Undo the deletion
+POST {{host}}/api/v1/transactions/{{transactionId}}/restore
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}

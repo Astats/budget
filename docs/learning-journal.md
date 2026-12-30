@@ -566,3 +566,36 @@ through `Idempotency-Key`.
 **Explore further**
 - Page 1,000 has to read everything before it. How would "50 transactions older than this one"
   (keyset pagination) look in SQL, and which feature of our list would it make impossible?
+
+## Step 1.7 — Reports API (2026-12-30)
+
+**What was built:** totals per currency, totals by category and totals by month, plus example requests for the
+whole API in `backend/http/`.
+
+**Concepts used**
+- Conditional aggregation: `sum(x) FILTER (WHERE …)` computes income and expense in one pass over the rows
+  (`ReportService`).
+- Property-based test against a model: jqwik invents 200 ledgers, periods, dates and time zones. The SQL must
+  give the same result as adding up in Java (`ReportPropertiesIT`). When it fails, jqwik looks for a smaller
+  ledger that fails too.
+- Mutation check by hand: break the code on purpose and see whether a test notices. It shows what a green test
+  is worth.
+
+**Decisions and trade-offs:** [ADR 0013](adr/0013-reports-in-sql.md).
+
+**Gotchas hit**
+- The plan's own limits allow a sum that doesn't fit in a `long`. Multiply the limits before trusting "can't
+  overflow".
+- `date_trunc('month', date)` converts the date to a `timestamptz` in the session's time zone. That sounds like
+  a bug, but removing our cast to `timestamp` broke no test: casting back to `date` uses the same zone and
+  undoes it. The cast only spares us that reasoning.
+- jqwik has no Spring extension here. `TestContextManager` does the injection and shares the cached context.
+
+**Official docs**
+- [PostgreSQL — Aggregate functions](https://www.postgresql.org/docs/18/functions-aggregate.html)
+- [jqwik user guide](https://jqwik.net/docs/current/user-guide.html)
+- [Spring — TestContext framework](https://docs.spring.io/spring-framework/reference/testing/testcontext-framework.html)
+
+**Explore further**
+- Remove `deleted_at IS NULL` from one query and run `ReportPropertiesIT`. How small is the ledger that jqwik
+  reports, compared with the first one that failed?

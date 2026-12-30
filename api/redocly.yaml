@@ -22,6 +22,4 @@ rules:
   # Private project: no public licence to declare.
   info-license: off
   info-license-strict: off
-  # The shared schemas, headers and parameters are defined up front (docs/architecture.md §4.2) and
-  # used from Phase 1. Turn this back on in Step 1.7, when every component has a user.
-  no-unused-components: off
+  no-unused-components: error

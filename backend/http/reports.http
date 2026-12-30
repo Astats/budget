@@ -1,0 +1,11 @@
+### Income, expense and balance for each currency
+GET {{host}}/api/v1/reports/totals?dateFrom=2026-12-01&dateTo=2026-12-31
+Cookie: __Host-SESSION={{session}}
+
+### Expenses by category
+GET {{host}}/api/v1/reports/by-category?dateFrom=2026-12-01&dateTo=2026-12-31&kind=expense
+Cookie: __Host-SESSION={{session}}
+
+### The last 12 months
+GET {{host}}/api/v1/reports/monthly?months=12&currency=EUR
+Cookie: __Host-SESSION={{session}}

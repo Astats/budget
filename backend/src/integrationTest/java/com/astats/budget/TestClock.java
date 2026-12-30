@@ -16,6 +16,10 @@ public final class TestClock extends Clock {
         stoppedAt = instant();
     }
 
+    public void stopAt(Instant instant) {
+        stoppedAt = instant;
+    }
+
     /** Stops the clock at {@code duration} from now. */
     public void advance(Duration duration) {
         stoppedAt = instant().plus(duration);

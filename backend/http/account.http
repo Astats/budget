@@ -1,0 +1,21 @@
+### The API and build version (public)
+GET {{host}}/api/v1/info
+
+### Who am I?
+GET {{host}}/api/v1/me
+Cookie: __Host-SESSION={{session}}
+
+### Settings
+GET {{host}}/api/v1/settings
+Cookie: __Host-SESSION={{session}}
+
+> {% client.global.set("settingsETag", response.headers.valueOf("ETag")); %}
+
+### Replace the settings (run the request above first)
+PUT {{host}}/api/v1/settings
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+If-Match: {{settingsETag}}
+Content-Type: application/json
+
+{ "baseCurrency": "EUR", "locale": "en", "theme": "system" }
