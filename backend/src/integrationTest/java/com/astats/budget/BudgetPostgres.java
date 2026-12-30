@@ -60,11 +60,21 @@ public final class BudgetPostgres extends PostgreSQLContainer {
 
     /** For checks beyond what row-level security shows the application. */
     public int countAsSuperuser(String table, String where) {
+        return Integer.parseInt(asSuperuser("SELECT count(*) FROM " + table + " WHERE " + where));
+    }
+
+    /** Updates what the query planner knows about a table, which otherwise happens at some later time. */
+    public void analyze(String table) {
+        asSuperuser("ANALYZE " + table);
+    }
+
+    private String asSuperuser(String sql) {
         try {
-            String sql = "SELECT count(*) FROM " + table + " WHERE " + where;
-            String output = execInContainer("psql", "-U", getUsername(), "-d", "budget", "-tAc", sql)
-                    .getStdout();
-            return Integer.parseInt(output.trim());
+            var result = execInContainer("psql", "-U", getUsername(), "-d", "budget", "-tAc", sql);
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException(result.getStderr());
+            }
+            return result.getStdout().trim();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (InterruptedException e) {

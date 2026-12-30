@@ -43,7 +43,14 @@ public record OpenApiOperations(
                 concretePath,
                 security.isEmpty(),
                 security.stream().anyMatch(requirement -> requirement.containsKey("csrf")),
-                path.contains("{") || bodyHasIds(spec, operation));
+                path.contains("{") || queryHasIds(spec, operation) || bodyHasIds(spec, operation));
+    }
+
+    private static boolean queryHasIds(OpenAPI spec, Operation operation) {
+        return operation.getParameters() != null
+                && operation.getParameters().stream()
+                        .filter(parameter -> "query".equals(parameter.getIn()))
+                        .anyMatch(parameter -> hasIds(spec, parameter.getSchema()));
     }
 
     private static boolean bodyHasIds(OpenAPI spec, Operation operation) {

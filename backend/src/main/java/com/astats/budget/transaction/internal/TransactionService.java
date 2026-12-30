@@ -5,6 +5,7 @@ import com.astats.budget.shared.AmountMinor;
 import com.astats.budget.shared.ConflictException;
 import com.astats.budget.shared.CurrencyCode;
 import com.astats.budget.shared.CurrentUser;
+import com.astats.budget.shared.DateRange;
 import com.astats.budget.shared.IdGenerator;
 import com.astats.budget.shared.Kind;
 import com.astats.budget.shared.NotFoundException;
@@ -12,6 +13,7 @@ import com.astats.budget.shared.PreconditionFailedException;
 import com.astats.budget.shared.UnprocessableEntityException;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -51,7 +53,40 @@ public class TransactionService {
             @Nullable LocalDate date,
             @Nullable String note) {}
 
+    /** What the listed transactions must have in common; null or empty leaves a condition out. */
+    public record Filter(
+            @Nullable Kind kind,
+            List<UUID> categoryIds,
+            @Nullable LocalDate dateFrom,
+            @Nullable LocalDate dateTo,
+            String text) {
+
+        public Filter {
+            categoryIds = List.copyOf(categoryIds);
+        }
+    }
+
+    public enum Sort {
+        DATE_ASC,
+        DATE_DESC,
+        AMOUNT_ASC,
+        AMOUNT_DESC,
+        CATEGORY_ASC,
+        CATEGORY_DESC,
+        KIND_ASC,
+        KIND_DESC
+    }
+
+    /** One page of a list, and how many transactions all pages have. */
+    public record Page(List<Transaction> items, long totalItems) {
+
+        public Page {
+            items = List.copyOf(items);
+        }
+    }
+
     private final TransactionRepository transactions;
+    private final TransactionSearch search;
     private final CategoryLookup categories;
     private final IdempotencyKeys idempotencyKeys;
     private final CurrentUser currentUser;
@@ -60,12 +95,14 @@ public class TransactionService {
 
     TransactionService(
             TransactionRepository transactions,
+            TransactionSearch search,
             CategoryLookup categories,
             IdempotencyKeys idempotencyKeys,
             CurrentUser currentUser,
             IdGenerator ids,
             Clock clock) {
         this.transactions = transactions;
+        this.search = search;
         this.categories = categories;
         this.idempotencyKeys = idempotencyKeys;
         this.currentUser = currentUser;
@@ -76,6 +113,16 @@ public class TransactionService {
     @Transactional(readOnly = true)
     public Transaction get(UUID id) {
         return toTransaction(find(id));
+    }
+
+    /** The page is 0-based; one after the last is empty. */
+    @Transactional(readOnly = true)
+    public Page list(Filter filter, Sort sort, int page, int size) {
+        requireValidDates(filter.dateFrom(), filter.dateTo());
+        UUID userId = currentUser.requireId();
+        long total = search.count(userId, filter);
+        long offset = (long) page * size;
+        return new Page(offset < total ? search.find(userId, filter, sort, size, offset) : List.of(), total);
     }
 
     /** With a key, repeating the request returns the first result instead of creating another one. */
@@ -181,6 +228,18 @@ public class TransactionService {
             throw new UnprocessableEntityException("unknown-currency");
         }
         return CurrencyCode.of(code);
+    }
+
+    private static void requireValidDates(@Nullable LocalDate from, @Nullable LocalDate to) {
+        if (from != null) {
+            requireInRange(from);
+        }
+        if (to != null) {
+            requireInRange(to);
+        }
+        if (from != null && to != null) {
+            DateRange.of(from, to);
+        }
     }
 
     /** Java also reads years such as -0001 and +12026, which aren't {@code YYYY} (BUILD_PLAN §4.2). */

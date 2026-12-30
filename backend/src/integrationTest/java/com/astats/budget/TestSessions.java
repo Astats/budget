@@ -100,19 +100,20 @@ public class TestSessions {
     public record Browser(UUID userId, String cookie, int port) {
 
         /** A request with the session cookie and, as the SPA sends it, the CSRF token. */
-        public RestTestClient.RequestBodySpec request(HttpMethod method, String path) {
-            return requestWithoutCsrf(method, path)
+        public RestTestClient.RequestBodySpec request(HttpMethod method, String path, Object... uriVariables) {
+            return requestWithoutCsrf(method, path, uriVariables)
                     .cookie("XSRF-TOKEN", CSRF_TOKEN)
                     .header("X-XSRF-TOKEN", CSRF_TOKEN);
         }
 
-        public RestTestClient.RequestBodySpec requestWithoutCsrf(HttpMethod method, String path) {
+        public RestTestClient.RequestBodySpec requestWithoutCsrf(
+                HttpMethod method, String path, Object... uriVariables) {
             RestTestClient.RequestBodySpec request = RestTestClient.bindToServer()
                     .baseUrl("http://localhost:" + port)
                     .entityExchangeResultConsumer(ContractValidator::assertFollowsContract)
                     .build()
                     .method(method)
-                    .uri(path);
+                    .uri(path, uriVariables);
             return cookie.isEmpty() ? request : request.cookie(SESSION_COOKIE, cookie);
         }
 
@@ -120,9 +121,12 @@ public class TestSessions {
             return request(HttpMethod.GET, path);
         }
 
-        /** Sends a whole request; {@code ifMatch} and {@code json} may be null. */
-        public Reply send(HttpMethod method, String path, String ifMatch, String json) {
-            RestTestClient.RequestBodySpec request = request(method, path);
+        /**
+         * Sends a whole request; {@code ifMatch} and {@code json} may be null. The variables replace
+         * {@code {name}} in the path, percent-encoded.
+         */
+        public Reply send(HttpMethod method, String path, String ifMatch, String json, Object... uriVariables) {
+            RestTestClient.RequestBodySpec request = request(method, path, uriVariables);
             if (ifMatch != null) {
                 request.header(HttpHeaders.IF_MATCH, ifMatch);
             }

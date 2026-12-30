@@ -1133,7 +1133,12 @@ repo and CI.
   category lock, the row lock for restoring or the comparison of request hashes each makes tests fail. JSON
   is now read strictly for the whole API (no fractions or strings as integers, no timestamps as dates). Not
   run in the Compose stack: no change to topology, roles or migrations. ADR 0011.
-- [ ] 1.6 Transaction queries
+- [x] 1.6 Transaction queries — 2026-12-30 — No new dependencies. 147 unit + 385 integration tests. All 32 filter
+  combinations in all 8 orders are compared with a model in Java. Removing the tie-breaker, the escaping of
+  `%` or the case-insensitive category order makes tests fail. `EXPLAIN` with 10,000 rows, default sort, as
+  `budget_app`: index scan on `transactions_user_date_idx`, then an incremental sort by id; 51 rows read,
+  0.07 ms. Last page 6 ms, text search 5 ms (sequential scan). Not run in the Compose stack: no change to
+  topology, roles or migrations. ADR 0012.
 - [ ] 1.7 Reports API
 - [ ] 🏁 M0 tagged `v0.0.1`
 
@@ -1185,6 +1190,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-30 — ADR 0012: the list query uses `JdbcClient` with constant SQL fragments and bind parameters; every
+  order ends with the id; count and page are two statements.
 - 2026-12-27 — ADR 0011: an idempotency key commits together with its transaction and response; each user's
   requests delete that user's expired keys; a lock wait over 2 s is 409 `idempotency-in-progress`.
 - 2026-12-23 — ADR 0010: `transaction` implements `category`'s `CategoryUsage`; category changes take an
@@ -1216,8 +1223,9 @@ repo and CI.
 - Phase 2: list items carry no version, so the SPA needs a `GET` before each change. If that hurts, add
   `version` to the list schemas.
 - Step 2.1: the SPA must handle `/?sign-in=failed` and the page `/signed-out` (return path after logout).
-- Step 1.6: under RLS the app can't use the trigram index on `note` (`ILIKE` is not leakproof; ADR 0008).
-  Keep it and accept filtering the user's rows (38 ms for 50,000), or drop it.
+- 🧑 Owner: drop the trigram index on `note`? Under RLS the app can't use it (ADR 0008). Search takes 5 ms for
+  10,000 rows and 38 ms for 50,000 without it. The index makes inserting notes about 12 times slower and is twice
+  as large as the notes. Recommendation: drop it in a migration, and change §4.1 and §4.2 (ADR 0012).
 - Step 3.2: expired import jobs can't be purged across users by `budget_app` (RLS). Purge per user, as for
   idempotency keys (ADR 0011), or use a `SECURITY DEFINER` function or a purge role.
 - Step 3.2: `IdempotencyKeys` is internal to `transaction`; the import commit needs it too.

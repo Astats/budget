@@ -91,7 +91,7 @@ frontend/src/
 | Dates / times | `date` = `YYYY-MM-DD`; timestamps ISO 8601 UTC with `Z` |
 | Money | `amountMinor` integer (1…10^13) + `currency` (ISO 4217); totals as decimal **strings** of minor units |
 | Pagination | `page` (0-based), `size` (default 50, max 500) → `{ "items": [...], "page", "size", "totalItems" }` |
-| Sorting | `sort=<key>,<asc|desc>` with allow-listed keys |
+| Sorting | `sort=<key>,<asc|desc>` with allow-listed keys; equal rows are ordered by id |
 | Concurrency | `ETag: "<version>"` on single-resource responses; `If-Match` required on `PATCH`/`DELETE`/`PUT` of versioned resources (428 if missing, 412 if stale) |
 | Idempotency | `Idempotency-Key` (UUID) on `POST /transactions` and `POST /imports/{id}/commit`; stored 24 h per user; only successes are stored (ADR 0011) |
 | Errors | RFC 9457: `type` (`urn:budget:problem:<code>`), `title`, `status`, `code`, `requestId`, optional `errors[]` (`{ field, code }`) |

@@ -7,10 +7,12 @@ import com.atlassian.oai.validator.model.Request;
 import com.atlassian.oai.validator.model.SimpleRequest;
 import com.atlassian.oai.validator.model.SimpleResponse;
 import com.atlassian.oai.validator.report.ValidationReport;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Validates real HTTP exchanges against api/openapi.yaml (TEST_PLAN §3.1): an undocumented status
@@ -85,7 +87,14 @@ public final class ContractValidator {
     private static Request toRequest(EntityExchangeResult<?> exchange) {
         var builder = new SimpleRequest.Builder(
                 exchange.getMethod().name(), exchange.getUrl().getRawPath());
-        UriComponentsBuilder.fromUri(exchange.getUrl()).build().getQueryParams().forEach(builder::withQueryParam);
+        UriComponentsBuilder.fromUri(exchange.getUrl())
+                .build()
+                .getQueryParams()
+                .forEach((name, values) -> builder.withQueryParam(
+                        name,
+                        values.stream()
+                                .map(value -> UriUtils.decode(value, StandardCharsets.UTF_8))
+                                .toList()));
         copyHeaders(exchange.getRequestHeaders(), builder::withHeader);
         byte[] body = exchange.getRequestBodyContent();
         if (body != null && body.length > 0) {
