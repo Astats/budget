@@ -3,16 +3,25 @@ import path from 'node:path';
 
 import { expect, test } from '../fixtures/test.ts';
 import { CategoriesPage } from '../pages/CategoriesPage.ts';
+import { DashboardPage } from '../pages/DashboardPage.ts';
 import { TransactionsPage } from '../pages/TransactionsPage.ts';
 
-// The dashboard's totals are checked here too, from Step 2.5.
+/** The calendar date some days ago, as YYYY-MM-DD. */
+function daysAgo(days: number): string {
+  const now = new Date();
+  const date = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - days));
+  return date.toISOString().slice(0, 10);
+}
+
 test('J2 J3 add an income and an expense in another currency @smoke', async ({
   page,
   sessionPage,
   throwawayUser,
 }) => {
+  const dashboard = new DashboardPage(page);
   const transactions = new TransactionsPage(page);
   await sessionPage.signIn(throwawayUser);
+  await expect(dashboard.total('Balance · EUR')).toHaveText('€0.00');
   await transactions.open();
   await expect(page.getByText('No transactions yet.')).toBeVisible();
 
@@ -20,11 +29,27 @@ test('J2 J3 add an income and an expense in another currency @smoke', async ({
     kind: 'Income',
     amount: '1,234.56',
     category: 'Salary',
-    date: '2026-12-01',
+    date: daysAgo(1),
     note: 'December',
   });
   await expect(transactions.rows).toHaveCount(1);
-  await transactions.add({ amount: '1500', currency: 'JPY', category: 'Food', date: '2026-12-02' });
+  await dashboard.open();
+  await dashboard.period.selectOption('Last 12 months'); // yesterday can be in another month or year
+  await expect(dashboard.total('Income · EUR')).toHaveText('€1,234.56');
+  await expect(dashboard.total('Balance · EUR')).toHaveText('€1,234.56');
+  await expect(dashboard.recent).toHaveCount(1);
+
+  // J3: the totals loaded a moment ago must not come from the cache.
+  await transactions.add({ amount: '1500', currency: 'JPY', category: 'Food', date: daysAgo(0) });
+  await dashboard.open();
+  await dashboard.period.selectOption('Last 12 months');
+  await expect(dashboard.total('Expenses · JPY')).toHaveText('¥1,500');
+  await expect(dashboard.total('Balance · JPY')).toHaveText('-¥1,500');
+  await expect(dashboard.total('Expenses · EUR')).toHaveText('€0.00');
+  await expect(dashboard.total('Balance · EUR')).toHaveText('€1,234.56');
+  await expect(page.getByText('No expenses in EUR in this period.')).toBeVisible();
+  await expect(dashboard.recent).toHaveCount(2);
+  await transactions.open();
 
   await expect(transactions.rows).toHaveCount(2);
   await expect(transactions.rows.nth(0)).toContainText('-¥1,500');
@@ -159,6 +184,13 @@ test('SEC-W01 notes and category names with HTML are shown as text @security', a
     await expect(transactions.rows.first()).toContainText(note);
     await expect(transactions.rows.first()).toContainText(category);
   }
+  const dashboard = new DashboardPage(page);
+  await dashboard.open();
+  for (const { category } of payloads) {
+    await expect(dashboard.row('Expenses by category', category)).toBeVisible();
+  }
+  await expect(dashboard.recent.filter({ hasText: payloads.at(-1)?.note ?? '' })).toHaveCount(1);
+  await transactions.open();
   await transactions.rows.first().getByRole('link').click();
   await expect(page.getByLabel('Note', { exact: true })).toHaveValue(payloads.at(-1)?.note ?? '');
 

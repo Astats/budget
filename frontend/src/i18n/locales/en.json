@@ -43,6 +43,30 @@
     "limit": "Your session ends at {{time}}. It cannot be extended: save your changes, then sign in again.",
     "stay": "Stay signed in"
   },
+  "dashboard": {
+    "period": "Period",
+    "totals": "Totals",
+    "tile": {
+      "income": "Income · {{currency}}",
+      "expense": "Expenses · {{currency}}",
+      "balance": "Balance · {{currency}}"
+    },
+    "income": "Income",
+    "expenses": "Expenses",
+    "month": "Month",
+    "byCategory": "Expenses by category",
+    "byCategoryIn": "Expenses by category · {{currency}}",
+    "byCategorySummary": "Bar chart of expenses by category. The largest is {{name}} with {{amount}}. The table has all amounts.",
+    "otherCategories": "All others",
+    "noExpenses": "No expenses in {{currency}} in this period.",
+    "monthly": "Income and expenses, last 12 months",
+    "monthlyIn": "Income and expenses, last 12 months · {{currency}}",
+    "monthlySummary": "Bar chart of the last 12 months: {{income}} income and {{expenses}} expenses in total. The table has the amounts of each month.",
+    "showTable": "Show as table",
+    "chartFailed": "The chart could not be loaded. The table has the same amounts.",
+    "recent": "Recent transactions",
+    "viewAll": "View all transactions"
+  },
   "transactions": {
     "empty": "No transactions yet.",
     "noMatches": "No transactions match the filters.",

@@ -1,5 +1,7 @@
 import { expectAccessible } from '../fixtures/axe.ts';
+import { createTransactions } from '../fixtures/api.ts';
 import { expect, test } from '../fixtures/test.ts';
+import { DashboardPage } from '../pages/DashboardPage.ts';
 import { TransactionsPage } from '../pages/TransactionsPage.ts';
 
 const SIZES = { desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 812 } };
@@ -59,6 +61,53 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expectAccessible(page, `message with "Undo", ${size}`);
         await transactions.button('Undo').click();
         await expect(transactions.rows).toHaveCount(2);
+      }
+    });
+
+    test('the dashboard with data has no axe violations @a11y', async ({
+      page,
+      context,
+      sessionPage,
+      throwawayUser,
+    }) => {
+      const dashboard = new DashboardPage(page);
+      await sessionPage.signIn(throwawayUser);
+      const month = new Date().toISOString().slice(0, 7);
+      await createTransactions(context, [
+        { kind: 'income', category: 'Salary', amountMinor: 350_000, date: `${month}-01`, note: '' },
+        {
+          kind: 'expense',
+          category: 'Housing',
+          amountMinor: 380_000,
+          date: `${month}-01`,
+          note: '',
+        },
+        {
+          kind: 'expense',
+          category: 'Food',
+          amountMinor: 4550,
+          date: `${month}-02`,
+          note: `Groceries ${'and more '.repeat(20)}`,
+        },
+      ]);
+      for (const [size, viewport] of Object.entries(SIZES)) {
+        await page.setViewportSize(viewport);
+        await page.goto('/?period=last-12-months');
+        await expect(dashboard.total('Balance · EUR')).toHaveText('-€345.50');
+        await expect(dashboard.charts).toHaveCount(2);
+        // Bars, not only the space for them: the drawings are loaded after the page.
+        await expect(dashboard.charts.first().locator('.recharts-bar-rectangle path')).toHaveCount(
+          2,
+        );
+        await expect(dashboard.charts.last().locator('.recharts-bar')).toHaveCount(2);
+        await page.getByText('Show as table').click();
+        await expect(page.getByRole('table', { name: /last 12 months/ })).toBeVisible();
+        await expectAccessible(page, `dashboard with data, ${size}`);
+        // WCAG 1.4.10: nothing is wider than the screen.
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
       }
     });
 

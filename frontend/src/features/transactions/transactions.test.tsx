@@ -177,6 +177,31 @@ describe('new transaction', () => {
     expect(api.requests).toEqual([]);
   });
 
+  it('moves the focus at once, and never while the user is typing', async () => {
+    server.use(...new FakeCategories().handlers);
+    const { user } = renderApp('/transactions/new');
+    const field = await amount();
+    // Someone fast: corrects the first error in the moment it appears. The category is still missing.
+    const focusedThen = new Promise((resolve) => {
+      new MutationObserver((_, observer) => {
+        if (!screen.queryByText('Enter an amount.')) return;
+        observer.disconnect();
+        resolve(document.activeElement);
+        fireEvent.change(field, { target: { value: '42' } });
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+
+    await user.click(button('Save'));
+
+    expect(await focusedThen).toBe(field);
+    await waitFor(() => {
+      expect(screen.queryByText('Enter an amount.')).toBeNull();
+    });
+    await act(() => delay(20));
+    expect(screen.getByText('Choose a category.')).toBeInTheDocument();
+    expect(field).toHaveFocus();
+  });
+
   it('checks the amount again when the currency changes', async () => {
     setUp();
     const { user } = renderApp('/transactions/new');

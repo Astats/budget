@@ -31,19 +31,21 @@ const signedAmount = ({ kind, amountMinor, currency }: Transaction, locale: stri
 
 /** Remembers the filters, so that the editor can lead back to the same list. */
 function useEditorLink() {
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
+  // The dashboard's address isn't about the list, although both have a `period`.
+  const listSearch = pathname === '/' ? '' : search;
   return useCallback(
-    ({ id }: Transaction) => ({ to: `/transactions/${id}`, state: { listSearch: search } }),
-    [search],
+    ({ id }: Transaction) => ({ to: `/transactions/${id}`, state: { listSearch } }),
+    [listSearch],
   );
 }
 
-/** For small screens. */
-export function TransactionCards({ rows }: { rows: readonly Row[] }) {
+/** For small screens and the dashboard. */
+export function TransactionCards({ rows, label }: { rows: readonly Row[]; label: string }) {
   const { t, i18n } = useTranslation();
   const linkTo = useEditorLink();
   return (
-    <ul aria-label={t('nav.transactions')} className="grid gap-1">
+    <ul aria-label={label} className="grid gap-1">
       {rows.map((row) => (
         <li key={row.id} className="min-w-0">
           <Link

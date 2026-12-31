@@ -5,6 +5,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { FullScreen } from '@/components/layout/FullScreen';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { CategoriesPage } from '@/features/categories/CategoriesPage';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { SessionGuard } from '@/features/session/SessionGuard';
 import { SignedOutPage } from '@/features/session/SignInScreen';
 import { SettingsPage } from '@/features/settings/SettingsPage';
@@ -14,7 +15,7 @@ import {
 } from '@/features/transactions/TransactionEditorPages';
 import { TransactionsPage } from '@/features/transactions/TransactionsPage';
 
-/** Stands in for the pages of Steps 2.5 and 3.1–3.3. */
+/** Stands in for the pages of Steps 3.1–3.3. */
 function ComingSoon({ titleKey }: { titleKey: string }) {
   const { t } = useTranslation();
   return (
@@ -61,7 +62,7 @@ export const routes: RouteObject[] = [
           </SessionGuard>
         ),
         children: [
-          { index: true, element: <ComingSoon titleKey="nav.dashboard" /> },
+          { index: true, element: <DashboardPage /> },
           { path: 'transactions', element: <TransactionsPage /> },
           { path: 'transactions/new', element: <NewTransactionPage /> },
           { path: 'transactions/:id', element: <EditTransactionPage /> },

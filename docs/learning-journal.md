@@ -744,3 +744,40 @@ if needed) and restore.
 - Pages are found by counting (`OFFSET`). Open page 1, add a transaction in another tab, then go to page 2: which
   transaction do you see twice? How would "everything after this date and id" (keyset pagination) avoid that, and what
   would the page numbers become?
+
+## Step 2.5 — Dashboard (2026-12-31)
+
+**What was built:** the dashboard: totals per currency for a period, expenses by category, income and expenses of the
+last 12 months, and the latest five transactions.
+
+**Concepts used**
+- Code splitting: `lazy(() => import(…))` puts Recharts in its own file, which the browser loads after the page
+  (`Reports.tsx`). `Suspense` shows something else until then.
+- Text alternative: an SVG says nothing to a screen reader. The drawing is one `role="img"` with a summary, and a table
+  has the amounts. The table also helps everyone who wants the exact numbers.
+- Hierarchical cache keys: `['transactions', 'reports', …]` is outdated together with `['transactions']`
+  (`src/api/reports.ts`). No list of "also refresh this" to forget.
+- Placeholder data, with an exception: while a new period loads, the old totals stay. The months don't, because their
+  answer doesn't say its currency, and yen would be shown as euros.
+- Exact and inexact numbers: sums arrive as strings and are added as `bigint`. Only the length of a bar is a float.
+
+**Decisions and trade-offs:** [ADR 0018](adr/0018-dashboard-charts-and-reports.md).
+
+**Gotchas hit**
+- Both the dashboard and the list have `?period=`. The editor returns to "the list with its filters", and would have
+  taken the dashboard's period for one of them.
+- When refreshing fails, TanStack Query keeps the old data and sets `isError`. Checking only for data would have shown
+  totals from before a change as if they were current. The review found it, not the tests.
+- A test failed only in CI. Tracing is off there, so Playwright types faster, and that revealed a real bug: React Hook
+  Form focuses the first error again in a timer, and moved the focus away in the middle of typing. Before calling a test
+  flaky, repeat it under CI's settings (`CI=true`, `--repeat-each`) and record what happens.
+
+**Official docs**
+- [React — lazy](https://react.dev/reference/react/lazy)
+- [Recharts — BarChart](https://recharts.github.io/en-US/api/BarChart)
+- [TanStack Query — Query keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
+- [W3C — Complex images](https://www.w3.org/WAI/tutorials/images/complex/)
+
+**Explore further**
+- Open the browser's network panel and reload the dashboard. When does `DashboardCharts-….js` start loading, and what
+  would change if the router loaded the whole dashboard lazily instead?
