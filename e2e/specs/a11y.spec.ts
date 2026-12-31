@@ -1,18 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-
+import { expectAccessible } from '../fixtures/axe.ts';
 import { expect, test } from '../fixtures/test.ts';
-
-async function expectAccessible(page: Page, screen: string) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const found = violations.map(
-    ({ id, impact, nodes }) =>
-      `${id} (${impact ?? '?'}): ${nodes.map((node) => node.target.join(' ')).join(', ')}`,
-  );
-  expect.soft(found, screen).toEqual([]);
-}
+import { TransactionsPage } from '../pages/TransactionsPage.ts';
 
 const SIZES = { desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 812 } };
 
@@ -26,6 +14,46 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectAccessible(page, 'sign-in screen');
       await page.goto('/signed-out');
       await expectAccessible(page, 'signed-out page');
+    });
+
+    test('transaction screens have no axe violations @a11y', async ({
+      page,
+      sessionPage,
+      throwawayUser,
+    }) => {
+      const transactions = new TransactionsPage(page);
+      await sessionPage.signIn(throwawayUser);
+      await transactions.open();
+      await transactions.add({ kind: 'Income', amount: '5', category: 'Salary' });
+      await transactions.add({
+        amount: '12.50',
+        category: 'Food',
+        note: `Lunch ${'with friends '.repeat(20)}`,
+      });
+      for (const [size, viewport] of Object.entries(SIZES)) {
+        await page.setViewportSize(viewport);
+        await transactions.open();
+        await expect(transactions.rows).toHaveCount(2);
+        await expectAccessible(page, `transactions, ${size}`);
+        // WCAG 1.4.10: nothing is wider than the screen, however long the note.
+        await expect(transactions.row('Lunch').getByText('-€12.50')).toBeInViewport({ ratio: 1 });
+        await page.getByRole('link', { name: 'New transaction' }).click();
+        // This message appears when the field loses the focus, so while "Save" is being pressed. If
+        // it moved the button, the click would be lost.
+        await page.getByLabel('Amount').fill('-5');
+        await transactions.button('Save').click();
+        await expect(page.getByText('Choose a category.')).toBeVisible();
+        await expectAccessible(page, `new transaction with errors, ${size}`);
+        await transactions.open();
+        await transactions.row('Lunch').getByRole('link').click();
+        await expect(page.getByLabel('Note')).toHaveValue(/^Lunch/);
+        await expectAccessible(page, `edit transaction, ${size}`);
+        await transactions.button('Delete').click();
+        await expect(transactions.rows).toHaveCount(1);
+        await expectAccessible(page, `message with "Undo", ${size}`);
+        await transactions.button('Undo').click();
+        await expect(transactions.rows).toHaveCount(2);
+      }
     });
 
     for (const [size, viewport] of Object.entries(SIZES)) {

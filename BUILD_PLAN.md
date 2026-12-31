@@ -1159,7 +1159,12 @@ repo and CI.
   Compose stack (images from host builds, as in 2.1). Eight deliberate bugs, among them unordered moves and a wrong
   content type, each make a component test fail. Backend unchanged. J6 creates its transaction through the API,
   because the form comes in 2.3. ADR 0015.
-- [ ] 2.3 Transactions CRUD UI
+- [x] 2.3 Transactions CRUD UI — 2026-12-31 — React Hook Form 7.94.0, Zod 4.6.7, @hookform/resolvers 7.0.26 (not the
+  latest: dozens of releases in December, so the 7-day rule was applied by hand). 254 frontend tests, `src/lib` 100 %
+  lines; 26 E2E tests (J2, also with the keyboard alone, J3, J4, J9, SEC-W01, axe on the new screens in light and dark,
+  desktop and phone) against an isolated Compose stack. Twelve deliberate bugs, among them a new idempotency key per
+  click and decimals from `Intl`, each make a test fail. Initial JS is 199 KB gzip (budget in 2.6: 250). The list shows
+  the latest 50 until 2.4; J2 and J3 check the list, and the dashboard's totals from 2.5. ADR 0016.
 - [ ] 2.4 Transaction list: sorting, filtering, pagination
 - [ ] 2.5 Dashboard
 - [ ] 2.6 PWA shell and production build
@@ -1204,6 +1209,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-31 — ADR 0016: a currency's decimals come from our own table, as in Java, not from `Intl`; one idempotency key
+  per content; messages with "Undo" have no time limit.
 - 2026-12-31 — ADR 0015: category dialogs fetch the version when they open; moves show at once and are sent in
   sequence; deleted categories have their own list to restore from.
 - 2026-12-31 — ADR 0014: the SPA computes the session's end from `GET /me` and never polls; E2E tests that change an
@@ -1239,8 +1246,8 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
-- Step 2.3: moving a category's transactions (`useDeleteCategory`) must also refresh cached transactions, and from
-  Step 2.5 the reports (ADR 0015).
+- Step 2.5: every change of a transaction and moving a category's transactions must also refresh the cached reports
+  (`useRefreshAfterChange`, `useDeleteCategory`).
 - Step 2.5: should the client send its current month to `/reports/monthly`? The server uses UTC, which is up to
   14 hours off (ADR 0013).
 - Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.

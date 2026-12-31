@@ -62,6 +62,40 @@ const TEST_IMPORTS_PATTERN = {
 /** The HTTP client library is used only inside src/api. */
 const CLIENT_IMPORTS_PATTERN = { group: ['openapi-fetch'], message: networkMessage };
 
+/** Zod is configured for our CSP in one module before anything can use it. */
+const ZOD_FILE = 'src/lib/zod.ts';
+const ZOD_IMPORTS_PATTERN = {
+  regex: '^zod(/|$)',
+  message: "Import z from '@/lib/zod', which switches off Zod's use of eval (CSP).",
+};
+
+const restrictedSyntax = [
+  {
+    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+    message: 'dangerouslySetInnerHTML is banned (XSS). Render text instead.',
+  },
+  {
+    selector: "CallExpression[callee.name='Function']",
+    message: 'The Function constructor is banned (code injection).',
+  },
+  {
+    selector:
+      'CallExpression[callee.name=/^(setTimeout|setInterval)$/][arguments.0.type=/^(Literal|TemplateLiteral)$/]',
+    message: 'Passing a string to setTimeout/setInterval is banned (implied eval).',
+  },
+];
+/** Amounts never pass through floating point (BUILD_PLAN N6). */
+const restrictedMoneySyntax = [
+  {
+    selector: 'CallExpression[callee.name=/^(Number|parseFloat)$/]',
+    message: 'Number() and parseFloat() are banned for money. Use bigint minor units.',
+  },
+  {
+    selector: "CallExpression[callee.object.name='Number'][callee.property.name='parseFloat']",
+    message: 'Number.parseFloat() is banned for money. Use bigint minor units.',
+  },
+];
+
 /** @type {import('eslint').Linter.RulesRecord} */
 const securityRules = {
   // OWASP A05 Injection: no HTML/code injection sinks.
@@ -70,25 +104,13 @@ const securityRules = {
   'no-implied-eval': 'off',
   '@typescript-eslint/no-implied-eval': 'error',
   'no-script-url': 'error',
-  'no-restricted-syntax': [
-    'error',
-    {
-      selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-      message: 'dangerouslySetInnerHTML is banned (XSS). Render text instead.',
-    },
-    {
-      selector: "CallExpression[callee.name='Function']",
-      message: 'The Function constructor is banned (code injection).',
-    },
-    {
-      selector:
-        'CallExpression[callee.name=/^(setTimeout|setInterval)$/][arguments.0.type=/^(Literal|TemplateLiteral)$/]',
-      message: 'Passing a string to setTimeout/setInterval is banned (implied eval).',
-    },
-  ],
+  'no-restricted-syntax': ['error', ...restrictedSyntax],
   'no-restricted-properties': ['error', ...restrictedProperties],
   'no-restricted-globals': ['error', ...restrictedGlobals],
-  'no-restricted-imports': ['error', { patterns: [TEST_IMPORTS_PATTERN, CLIENT_IMPORTS_PATTERN] }],
+  'no-restricted-imports': [
+    'error',
+    { patterns: [TEST_IMPORTS_PATTERN, CLIENT_IMPORTS_PATTERN, ZOD_IMPORTS_PATTERN] },
+  ],
 };
 
 export default tseslint.config(
@@ -156,8 +178,21 @@ export default tseslint.config(
         'error',
         ...restrictedProperties.filter((r) => !isNetworkRule(r)),
       ],
-      'no-restricted-imports': ['error', { patterns: [TEST_IMPORTS_PATTERN] }],
+      'no-restricted-imports': ['error', { patterns: [TEST_IMPORTS_PATTERN, ZOD_IMPORTS_PATTERN] }],
     },
+  },
+  {
+    files: [ZOD_FILE],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [TEST_IMPORTS_PATTERN, CLIENT_IMPORTS_PATTERN] },
+      ],
+    },
+  },
+  {
+    files: ['src/lib/money*.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...restrictedSyntax, ...restrictedMoneySyntax] },
   },
   {
     files: [UI_PREFS_FILE],

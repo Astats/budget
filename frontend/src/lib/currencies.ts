@@ -12,3 +12,24 @@ export const CURRENCIES: readonly string[] = (
   'SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV ' +
   'WST XAF XCD XOF XPF YER ZAR ZMW'
 ).split(' ');
+
+/*
+ * All currencies java.util.Currency knows with other than two decimals. Not from Intl: it follows
+ * how people write amounts (HUF, IDR and PKR without decimals), and then a stored amount would be
+ * shown wrong by a factor of 100.
+ */
+const NO_DECIMALS =
+  'ADP BEF BIF BYB BYR CLP DJF ESP GNF GRD ISK ITL JPY KMF KRW LUF MGF PTE PYG ROL RWF TPE TRL UGX ' +
+  'UYI VND VUV XAF XOF XPF';
+const THREE_DECIMALS = 'BHD IQD JOD KWD LYD OMR TND';
+
+const DECIMALS: ReadonlyMap<string, number> = new Map([
+  ...NO_DECIMALS.split(' ').map((code) => [code, 0] as const),
+  ...THREE_DECIMALS.split(' ').map((code) => [code, 3] as const),
+  ['CLF', 4],
+]);
+
+/** Number of minor-unit digits: 0 for JPY, 2 for EUR, 3 for KWD. */
+export function currencyDecimals(code: string): number {
+  return DECIMALS.get(code) ?? 2;
+}

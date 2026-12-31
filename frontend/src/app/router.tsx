@@ -8,8 +8,13 @@ import { CategoriesPage } from '@/features/categories/CategoriesPage';
 import { SessionGuard } from '@/features/session/SessionGuard';
 import { SignedOutPage } from '@/features/session/SignInScreen';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import {
+  EditTransactionPage,
+  NewTransactionPage,
+} from '@/features/transactions/TransactionEditorPages';
+import { TransactionsPage } from '@/features/transactions/TransactionsPage';
 
-/** Stands in for the pages of Steps 2.3–2.5 and 3.1–3.3. */
+/** Stands in for the pages of Steps 2.5 and 3.1–3.3. */
 function ComingSoon({ titleKey }: { titleKey: string }) {
   const { t } = useTranslation();
   return (
@@ -57,9 +62,9 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { index: true, element: <ComingSoon titleKey="nav.dashboard" /> },
-          { path: 'transactions', element: <ComingSoon titleKey="nav.transactions" /> },
-          { path: 'transactions/new', element: <ComingSoon titleKey="pages.newTransaction" /> },
-          { path: 'transactions/:id', element: <ComingSoon titleKey="pages.editTransaction" /> },
+          { path: 'transactions', element: <TransactionsPage /> },
+          { path: 'transactions/new', element: <NewTransactionPage /> },
+          { path: 'transactions/:id', element: <EditTransactionPage /> },
           { path: 'categories', element: <CategoriesPage /> },
           { path: 'import-export', element: <ComingSoon titleKey="nav.importExport" /> },
           { path: 'settings', element: <SettingsPage /> },

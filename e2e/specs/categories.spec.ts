@@ -1,28 +1,6 @@
-import type { Page } from '@playwright/test';
-
-import { BASE_URL } from '../config.ts';
 import { expect, test } from '../fixtures/test.ts';
 import { CategoriesPage } from '../pages/CategoriesPage.ts';
-
-/** Through the API, because the app has no transaction form yet (Step 2.3). */
-async function addExpense(page: Page, categoryName: string) {
-  const { items } = (await (await page.request.get('/api/v1/categories')).json()) as {
-    items: { id: string; name: string; kind: string }[];
-  };
-  const category = items.find(({ name, kind }) => name === categoryName && kind === 'expense');
-  const cookies = await page.context().cookies(BASE_URL);
-  const response = await page.request.post('/api/v1/transactions', {
-    headers: { 'X-XSRF-TOKEN': cookies.find(({ name }) => name === 'XSRF-TOKEN')?.value ?? '' },
-    data: {
-      kind: 'expense',
-      amountMinor: 1250,
-      currency: 'EUR',
-      categoryId: category?.id,
-      date: '2026-12-31',
-    },
-  });
-  expect(response.status()).toBe(201);
-}
+import { TransactionsPage } from '../pages/TransactionsPage.ts';
 
 test('J6 create, edit, blocked delete, reassign, delete, restore @smoke', async ({
   page,
@@ -30,6 +8,7 @@ test('J6 create, edit, blocked delete, reassign, delete, restore @smoke', async 
   throwawayUser,
 }) => {
   const categories = new CategoriesPage(page);
+  const transactions = new TransactionsPage(page);
   await sessionPage.signIn(throwawayUser);
   await categories.open();
 
@@ -46,7 +25,9 @@ test('J6 create, edit, blocked delete, reassign, delete, restore @smoke', async 
   await categories.button('Save').click();
   await expect(page.getByText('Category “Animals” saved.')).toBeVisible();
 
-  await addExpense(page, 'Animals');
+  await transactions.open();
+  await transactions.add({ amount: '12.50', category: 'Animals', note: 'Vet' });
+  await categories.open();
   await categories.button('Delete Animals').click();
   await categories.button('Delete').click();
   await expect(categories.dialog).toContainText('still has transactions');
@@ -63,6 +44,8 @@ test('J6 create, edit, blocked delete, reassign, delete, restore @smoke', async 
 
   await page.reload();
   await expect(categories.button('Edit Animals')).toBeVisible();
+  await transactions.open();
+  await expect(transactions.row('Vet')).toContainText('Food');
 });
 
 test('categories are reordered with the keyboard, and the order is stored @smoke @a11y', async ({

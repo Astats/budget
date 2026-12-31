@@ -13,6 +13,7 @@ import { NavLink, Outlet } from 'react-router';
 
 import { useMe, useSettings, useSignOut } from '@/api/account';
 import { errorMessage } from '@/api/error-messages';
+import { ToastProvider } from '@/components/Toast';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { SessionExpiry } from '@/features/session/SessionExpiry';
@@ -121,7 +122,9 @@ export function AppShell() {
           </Alert>
         )}
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 p-4 outline-none">
-          <Outlet />
+          <ToastProvider>
+            <Outlet />
+          </ToastProvider>
         </main>
       </div>
 

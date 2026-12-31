@@ -671,3 +671,38 @@ if needed) and restore.
 **Explore further**
 - Set the network to "Slow 3G" in the browser's developer tools and move a category up three times quickly. In
   which order do the requests run, and what happens if you go offline after the second click?
+
+## Step 2.3 — Transactions CRUD UI (2026-12-31)
+
+**What was built:** a form to add, edit and delete transactions, an "Undo" message, and a simple list of the latest 50.
+
+**Concepts used**
+- Idempotency key: the client names its request with a UUID, so repeating it after a lost answer returns the first
+  result instead of storing a second transaction (`useCreateTransaction` in `src/api/transactions.ts`).
+- Schema with a transformation: Zod checks the text of the form and returns what the API takes, so nothing is
+  converted twice (`transaction-form.ts`).
+- Uncontrolled inputs: React Hook Form leaves the values in the DOM and re-renders only what changed.
+- Live region: `role="status"` makes screen readers announce the message (`Toast.tsx`).
+
+**Decisions and trade-offs:** [ADR 0016](adr/0016-transaction-form.md).
+
+**Gotchas hit**
+- `Intl` and `java.util.Currency` disagree on decimals: for the forint, `Intl` says 0 and Java says 2. Rule: the side
+  that stores the number decides.
+- React Hook Form focuses the first *registered* field with an error, not the first on the page.
+- A double click sent two requests: validation is asynchronous, so the button was disabled too late. The form now
+  ignores a second submission itself.
+- An error message that wrapped to two lines on a phone moved "Save" between pressing and releasing, so the click was
+  lost. A long note pushed the amounts off the screen. Only looking at a phone-sized page showed both.
+- Vitest can share a cache of compiled modules between runs. Our deliberate bugs seemed to go unnoticed, because later
+  runs read the files of earlier ones. If a check says "all fine" where it shouldn't, suspect the check first.
+
+**Official docs**
+- [React Hook Form](https://react-hook-form.com/get-started)
+- [Zod](https://zod.dev/)
+- [IETF draft — The Idempotency-Key HTTP header](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/)
+- [MDN — Intl.NumberFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat)
+
+**Explore further**
+- In the developer tools, block the answer of `POST /transactions` (or go offline right after clicking "Save"), then
+  save again. Compare the `Idempotency-Key` headers. What happens if you change the note in between?

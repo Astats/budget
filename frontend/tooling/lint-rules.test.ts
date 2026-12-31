@@ -49,6 +49,27 @@ describe('ESLint security rules', () => {
     expect(errors).not.toContain('no-restricted-properties');
   });
 
+  it.each(['parse-float.ts', 'number-parse-float.ts', 'number-call.ts'])(
+    'rejects %s for money',
+    async (fixture) => {
+      expect(await lintFixture(fixture, 'src/lib/money.ts')).toContain('no-restricted-syntax');
+      expect(await lintFixture(fixture, 'src/lib/other.ts')).toEqual([]);
+    },
+  );
+
+  it('keeps the other syntax rules for money', async () => {
+    expect(await lintFixture('set-timeout-string.ts', 'src/lib/money.ts')).toContain(
+      'no-restricted-syntax',
+    );
+  });
+
+  it('allows importing Zod only where it is configured', async () => {
+    const rule = 'no-restricted-imports';
+    expect(await lintFixture('imports-zod.ts', 'src/features/x.ts')).toContain(rule);
+    expect(await lintFixture('imports-zod.ts', 'src/api/x.ts')).toContain(rule);
+    expect(await lintFixture('imports-zod.ts', 'src/lib/zod.ts')).toEqual([]);
+  });
+
   it('allows Web Storage only in ui-prefs.ts', async () => {
     expect(await lintFixture('local-storage.ts', 'src/lib/ui-prefs.ts')).toEqual([]);
     expect(await lintFixture('local-storage.ts', 'src/lib/other.ts')).toContain(

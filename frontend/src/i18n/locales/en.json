@@ -25,7 +25,9 @@
     "reload": "Reload",
     "tryAgain": "Try again",
     "cancel": "Cancel",
-    "delete": "Delete"
+    "delete": "Delete",
+    "close": "Close",
+    "undo": "Undo"
   },
   "session": {
     "signIn": "Sign in",
@@ -40,6 +42,40 @@
     "expiring": "Your session ends at {{time}} because you have not been active.",
     "limit": "Your session ends at {{time}}. It cannot be extended: save your changes, then sign in again.",
     "stay": "Stay signed in"
+  },
+  "transactions": {
+    "empty": "No transactions yet.",
+    "latestOf": "The latest {{shown}} of {{total}} transactions.",
+    "unknownCategory": "Unknown category",
+    "kind": "Type",
+    "kinds": {
+      "expense": "Expense",
+      "income": "Income"
+    },
+    "amount": "Amount",
+    "amountHint": "For example {{example}}",
+    "currency": "Currency",
+    "category": "Category",
+    "chooseCategory": "Choose a category",
+    "date": "Date",
+    "note": "Note",
+    "noteHint": "Optional, up to {{max}} characters.",
+    "saved": "Transaction saved.",
+    "deleted": "Transaction deleted.",
+    "restored": "Transaction restored.",
+    "errors": {
+      "amount": {
+        "empty": "Enter an amount.",
+        "invalid": "Enter a number like the example.",
+        "negative": "Enter the amount without a minus sign.",
+        "zero": "The amount must be greater than zero.",
+        "tooManyDecimals": "This currency has fewer decimals.",
+        "tooLarge": "This amount is too large."
+      },
+      "category": "Choose a category.",
+      "date": "Enter a valid date.",
+      "note": "The note is too long."
+    }
   },
   "categories": {
     "heading": {
@@ -136,7 +172,13 @@
       "not-found": "This no longer exists. It may have been deleted elsewhere.",
       "category-name-taken": "Another category of this type already has this name.",
       "category-order-mismatch": "The categories were changed elsewhere. Check the list, then move the category again.",
-      "too-many-categories": "You have reached the limit of 200 categories."
+      "too-many-categories": "You have reached the limit of 200 categories.",
+      "category-not-found": "This category no longer exists. Choose another one.",
+      "category-kind-mismatch": "This category is for another type. Choose another one.",
+      "category-deleted": "The category of this transaction was deleted. Restore the category first.",
+      "date-out-of-range": "This date is not supported.",
+      "too-many-transactions": "You have reached the limit of 1,000,000 transactions.",
+      "idempotency-in-progress": "This is still being saved. Wait a moment, then try again."
     },
     "fields": {
       "required": "This field is required.",

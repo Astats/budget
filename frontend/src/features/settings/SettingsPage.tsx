@@ -21,11 +21,7 @@ import { Input } from '@/components/ui/input';
 import { LOCALE_OPTIONS } from '@/i18n';
 import { CURRENCIES } from '@/lib/currencies';
 import { isTheme, THEMES } from '@/lib/theme';
-
-/** The current value is always offered, also if this version of the app doesn't know it. */
-function withCurrent(options: readonly string[], current: string): readonly string[] {
-  return options.includes(current) ? options : [current, ...options];
-}
+import { withCurrent } from '@/lib/utils';
 
 function PreferencesForm({ current }: { current: VersionedSettings }) {
   const { t, i18n } = useTranslation();
