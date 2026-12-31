@@ -1,6 +1,7 @@
 package com.astats.budget.account.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.astats.budget.ApiTest;
 import com.astats.budget.TestClock;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.session.SessionRepository;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /** Session lifetime (SEC-A05). Signing in and out is covered by {@code SignInIT}. */
@@ -33,6 +35,9 @@ class SessionIT {
 
     @Autowired
     TestUsers users;
+
+    @Autowired
+    SessionRepository<?> repository;
 
     @AfterEach
     void resetClock() {
@@ -123,6 +128,15 @@ class SessionIT {
                 .param(browser.userId().toString())
                 .query(Integer.class)
                 .single();
+    }
+
+    @Test
+    @DisplayName("a session can't be used within a transaction, which it would commit")
+    void notWithinATransaction() {
+        Browser browser = sessions.signInNewUser();
+
+        assertThatThrownBy(() -> users.as(browser.userId(), () -> repository.findById(browser.sessionId())))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     private List<String> auditEvents(Browser browser) {

@@ -20,8 +20,8 @@ import com.astats.budget.shared.CurrencyCode;
 import com.astats.budget.shared.CurrentUser;
 import com.astats.budget.shared.DomainException;
 import com.astats.budget.shared.Kind;
+import com.astats.budget.transaction.TransactionSelection;
 import com.astats.budget.transaction.internal.TransactionService.Changes;
-import com.astats.budget.transaction.internal.TransactionService.Filter;
 import com.astats.budget.transaction.internal.TransactionService.NewTransaction;
 import com.astats.budget.transaction.internal.TransactionService.Page;
 import com.astats.budget.transaction.internal.TransactionService.Sort;
@@ -83,7 +83,7 @@ class TransactionServiceTest {
     @Test
     @DisplayName("looks for a page only if it can have transactions")
     void listsPages() {
-        Filter filter = new Filter(null, List.of(), null, null, "");
+        TransactionSelection filter = new TransactionSelection(null, List.of(), null, null, "");
         Transaction last = new Transaction(UUID.randomUUID(), Kind.EXPENSE, 1250, "EUR", FOOD, DATE, "Lunch", 0);
         when(search.count(USER, filter)).thenReturn(101L);
         when(search.find(USER, filter, Sort.DATE_DESC, 50, 100)).thenReturn(List.of(last));
@@ -104,7 +104,7 @@ class TransactionServiceTest {
     }
 
     private void list(LocalDate from, LocalDate to) {
-        service.list(new Filter(null, List.of(), from, to, ""), Sort.DATE_DESC, 0, 50);
+        service.list(new TransactionSelection(null, List.of(), from, to, ""), Sort.DATE_DESC, 0, 50);
     }
 
     @Test

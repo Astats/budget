@@ -10,15 +10,14 @@ import com.astats.api.model.TransactionSort;
 import com.astats.budget.shared.AmountMinor;
 import com.astats.budget.shared.Kind;
 import com.astats.budget.shared.web.ETags;
+import com.astats.budget.transaction.TransactionSelection;
 import com.astats.budget.transaction.internal.TransactionService;
 import com.astats.budget.transaction.internal.TransactionService.Changes;
-import com.astats.budget.transaction.internal.TransactionService.Filter;
 import com.astats.budget.transaction.internal.TransactionService.NewTransaction;
 import com.astats.budget.transaction.internal.TransactionService.Page;
 import com.astats.budget.transaction.internal.TransactionService.Sort;
 import com.astats.budget.transaction.internal.TransactionService.Transaction;
 import java.net.URI;
-import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -42,7 +41,8 @@ class TransactionController implements TransactionsApi {
         TransactionSort sort = Objects.requireNonNull(body.getSort());
         int page = Objects.requireNonNull(body.getPage());
         int size = Objects.requireNonNull(body.getSize());
-        Page found = transactions.list(toFilter(body.getFilter()), toSort(sort), page, size);
+        TransactionFilter filter = Objects.requireNonNullElseGet(body.getFilter(), TransactionFilter::new);
+        Page found = transactions.list(TransactionSelection.of(filter), toSort(sort), page, size);
         return ResponseEntity.ok(new TransactionPage()
                 .items(found.items().stream().map(TransactionController::toDto).toList())
                 .page(page)
@@ -95,19 +95,6 @@ class TransactionController implements TransactionsApi {
     @Override
     public ResponseEntity<com.astats.api.model.Transaction> restoreTransaction(UUID transactionId) {
         return withETag(ResponseEntity.ok(), transactions.restore(transactionId));
-    }
-
-    private static Filter toFilter(@Nullable TransactionFilter filter) {
-        if (filter == null) {
-            return new Filter(null, List.of(), null, null, "");
-        }
-        com.astats.api.model.Kind kind = filter.getKind();
-        return new Filter(
-                kind == null ? null : Kind.fromApiValue(kind.getValue()),
-                Objects.requireNonNullElse(filter.getCategoryIds(), List.of()),
-                filter.getDateFrom(),
-                filter.getDateTo(),
-                Objects.requireNonNullElse(filter.getText(), ""));
     }
 
     private static Sort toSort(TransactionSort sort) {

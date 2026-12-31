@@ -1221,7 +1221,10 @@ repo and CI.
 - [ ] 🏁 M1 tagged `v0.1.0`
 
 ### Phase 3 — Data portability
-- [ ] 3.1 CSV export
+- [x] 3.1 CSV export — 2026-12-31 — no new dependencies. 50,000 rows with less than 8 MB more heap. 45 E2E tests (J13,
+  SEC-W10 new) against an isolated Compose stack. By hand, through Caddy: a failure halfway reaches the browser as an
+  error, and slow clients lose the connection after 2 minutes at the latest. Spring Session could commit the
+  transaction of others; that is an error now. ADR 0020.
 - [ ] 3.2 CSV import
 - [ ] 3.3 Account export and restore (JSON)
 - [ ] 🏁 M2 tagged `v0.2.0`
@@ -1262,6 +1265,8 @@ repo and CI.
 - 2026-12-31 — Owner decision: the CSV import also accepts exports of the Monefy app (F5, §4.4.1, Step 3.2, J16).
   Import only; no accounts and no currency conversion are added to the app. Monefy's `account` is dropped, not kept in
   the note.
+- 2026-12-31 — ADR 0020: the CSV export is streamed with a cursor and breaks the connection if it fails halfway; the
+  session can't be used within another transaction; `DATA_EXPORTED` is recorded before the first byte.
 - 2026-12-31 — ADR 0019: the service worker stores only the build; the offline screen hides the app and keeps forms; a new
   version reloads only the tab that agreed; two build dependencies of Workbox are pinned (provenance, OSV findings).
 - 2026-12-31 — ADR 0018: charts show only the base currency, each with a table of exact amounts; Recharts is loaded
@@ -1310,6 +1315,12 @@ repo and CI.
   transfers and opening balances could be imported as income and expenses.
 - On a phone, the message "Transaction saved." covers the "Save" button of the next new transaction until it goes away.
   SEC-W01 times out on the `mobile-chrome` project because of it (CI runs only Chromium). Move the message?
+- Step 4.2: each running export holds a database connection until the client has received it (at most 2 minutes). Limit the
+  exports that run at the same time when sizing the pool (ADR 0020)?
+- Step 6.5: check that a CSV export that breaks off halfway also fails in the browser behind CloudFront and the load
+  balancer (ADR 0020).
+- Step 3.2: check the 500-character limit of notes after removing the escape character, or long exported notes can't be
+  imported.
 - Step 6.5: CloudFront must answer missing files under `/assets` with a 404, not with `index.html`, and a change of the
   security headers needs a new build of the SPA to reach browsers with the service worker (ADR 0019).
 - Steps 6.4, 6.5: the logs of the load balancer and CloudFront must leave out query strings on sign-in paths, as Caddy's

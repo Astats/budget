@@ -27,11 +27,11 @@ origin.
 | Module | Responsibility | Published API (root package) | Depends on |
 |---|---|---|---|
 | `shared` | Money types, ids, `Clock`, problem details, request id, tenancy (`CurrentUser`, RLS setting), web/Jackson config | value types, exceptions, `CurrentUser` | — |
-| `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | event `UserRegistered` | `shared` |
+| `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | event `UserRegistered`, `AuditTrail` | `shared` |
 | `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryLookup`, `CategoryUsage` (implemented by `transaction`, ADR 0010) | `shared`, `account` (listens to `UserRegistered` to seed) |
-| `transaction` | Transactions CRUD, queries, idempotency | nothing yet; `transfer` will need some of it (Phase 3) | `shared`, `category` (API only) |
+| `transaction` | Transactions CRUD, queries, idempotency | `TransactionReader`, `TransactionSelection` (the list's filter) | `shared`, `category` (API only) |
 | `reporting` | Totals, by-category, monthly (read-only SQL, ADR 0013) | nothing | `shared` (and the `transactions` table) |
-| `transfer` | CSV import/export, JSON export/restore | `TransferService` | `shared`, `category`, `transaction` (APIs only) |
+| `transfer` | CSV import/export, JSON export/restore | nothing | `shared`, `account`, `category`, `transaction` (APIs only) |
 
 Inside each module: `web` (controllers implementing generated API interfaces, DTO mapping), `internal`
 (entities, repositories, SQL), and the root package (service interfaces/records other modules may use).
@@ -144,7 +144,7 @@ frontend/src/
 | `GET /api/v1/imports/{id}/errors.csv` | session | Row errors as CSV |
 | `POST /api/v1/imports/{id}/commit` | session + CSRF (+ Idempotency-Key) | `{ skipDuplicates, createMissingCategories }` → result counts |
 | `DELETE /api/v1/imports/{id}` | session + CSRF | Discard a job (204) |
-| `POST /api/v1/exports/transactions.csv` | session + CSRF | Body = list filter; streams CSV |
+| `POST /api/v1/exports/transactions.csv` | session + CSRF | Body = list filter; streams CSV, newest first. A failure halfway breaks the connection (ADR 0020) |
 | `GET /api/v1/account/export` | session | Streams the JSON export (§4.5 of BUILD_PLAN) |
 | `POST /api/v1/account/restore` | session + CSRF | `mode=replace|merge`, JSON file body (≤ 20 MB) |
 | `DELETE /api/v1/account` | session + CSRF | `{ "confirm": "DELETE" }` → deletes everything for the user (204) |

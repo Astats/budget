@@ -72,6 +72,13 @@ class ObjectLevelAuthorizationIT {
                         null,
                         "{\"filter\":{\"categoryIds\":[\"$housing\"]}}",
                         200),
+                new Attempt(
+                        "exportTransactions",
+                        HttpMethod.POST,
+                        "exports/transactions.csv",
+                        null,
+                        "{\"categoryIds\":[\"$housing\"]}",
+                        200),
                 new Attempt("createTransaction", HttpMethod.POST, "transactions", null, transaction("$food"), 404),
                 new Attempt("getTransaction", HttpMethod.GET, "transactions/$rent", null, null, 404),
                 new Attempt(

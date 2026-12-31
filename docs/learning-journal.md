@@ -825,3 +825,41 @@ versions ask before they replace the running one, and the size of the first down
 **Explore further**
 - Open the developer tools at Application → Service workers and Cache storage. Change a text, run `pnpm stack:up` and
   reload. Which files does the new worker fetch, and why not all of them?
+
+## Step 3.1 — CSV export (2026-12-31)
+
+**What was built:** "Export all" and "Export current view" download transactions as a CSV file that spreadsheets open
+safely. The server needs the same memory for 50,000 rows as for 500.
+
+**Concepts used**
+- Cursor: normally the PostgreSQL driver loads a whole result into memory. With a fetch size and an open transaction it
+  gets 500 rows at a time (`TransactionSearch.forEach`).
+- `StreamingResponseBody`: Spring calls it with the output stream, on another thread, after the controller has returned
+  (`ExportController`).
+- Committed response: once the first bytes are sent, status and headers are final. An error can only break the connection.
+- CSV injection: a spreadsheet runs a cell that begins with `=`, `+`, `-` or `@`. An apostrophe in front makes it text
+  (`CsvWriter`).
+- Byte order mark: three bytes at the start tell Excel that the file is UTF-8.
+- Blob URL: a temporary address for data in the browser's memory. It keeps the memory until it is revoked (`download.ts`).
+
+**Decisions and trade-offs:** [ADR 0020](adr/0020-streaming-csv-export.md).
+
+**Gotchas hit**
+- Exports over 500 rows failed with `portal "C_1" does not exist`. Reading alone worked, and so did small exports. The log
+  of PostgreSQL showed a `COMMIT` in the middle: Spring Session saves the session when the response begins, and its
+  transaction manager committed ours.
+- The first fix, `out.flush()`, changed nothing: Spring's stream ignores it. The new check in `SecurityConfig` showed
+  that at once, where before there was only a strange database error.
+- When a row failed, the first version added an error as JSON to the half-finished CSV and ended normally.
+- TanStack Query drops the callbacks of `mutate` when the component goes away. A user who left the page during an export
+  would never have learned that it failed. The review found it.
+
+**Official docs**
+- [pgJDBC — Getting results based on a cursor](https://jdbc.postgresql.org/documentation/query/#getting-results-based-on-a-cursor)
+- [Spring — Asynchronous requests](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-async.html)
+- [OWASP — CSV injection](https://owasp.org/www-community/attacks/CSV_Injection)
+- [MDN — Blob URLs](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Schemes/blob)
+
+**Explore further**
+- The pool has 10 database connections. What happens to everybody else when ten people download a large export over a slow
+  network? Which of these would help most: a limit on exports at the same time, a second pool, or a temporary file?

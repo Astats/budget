@@ -40,6 +40,8 @@ tags:
     description: >-
       The user's income and expenses. As with categories, another user's id looks like one that doesn't
       exist.
+  - name: exports
+    description: The user's data as files.
   - name: reports
     description: >-
       Sums of the user's transactions, without deleted ones. Currencies are never added together.
@@ -929,6 +931,59 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /api/v1/exports/transactions.csv:
+    post:
+      tags: [exports]
+      operationId: exportTransactions
+      summary: Export transactions as CSV
+      description: >-
+        All transactions that match the filter, the newest first; `{}` exports everything. UTF-8 with a byte
+        order mark, `,` as delimiter, CRLF line ends, and the columns
+        `date,kind,amount,currency,category,note,id`. A cell that a spreadsheet could take for a formula
+        starts with an extra `'`. Changes nothing; it is a `POST` for the same reason as the search (ADR
+        0017). The file is sent while it is read: if that fails halfway, the connection breaks, so an answer
+        that ends normally is complete.
+      security:
+        - session: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionFilter'
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition:
+              $ref: '#/components/headers/ContentDisposition'
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: >-
+            `date-range-reversed`: `dateTo` is before `dateFrom`. `date-range-too-long`: more than 10 years.
+            `date-out-of-range`: the year is not within 1 to 9999.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
 components:
   securitySchemes:
     session:
@@ -982,6 +1037,11 @@ components:
         format: uuid
 
   headers:
+    ContentDisposition:
+      description: Tells the browser to save the answer, and under which name.
+      schema:
+        type: string
+      example: attachment; filename="budget-transactions-2026-12-31.csv"
     ETag:
       description: Version of the returned resource, for `If-Match` on the next change.
       schema:

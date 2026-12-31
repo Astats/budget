@@ -134,6 +134,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
         await expectAccessible(page, 'delete category');
         await page.keyboard.press('Escape');
+        await page.getByRole('link', { name: 'Import / Export' }).click();
+        await expect(page.getByRole('button', { name: 'Export all' })).toBeVisible();
+        await expectAccessible(page, 'import and export');
         await page.getByRole('link', { name: 'Settings' }).click();
         await expect(page.getByLabel('Base currency')).toBeVisible();
         await expectAccessible(page, 'settings');

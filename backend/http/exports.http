@@ -1,0 +1,15 @@
+### Export all transactions
+POST {{host}}/api/v1/exports/transactions.csv
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{}
+
+### Export the expenses of December
+POST {{host}}/api/v1/exports/transactions.csv
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{ "kind": "expense", "dateFrom": "2026-12-01", "dateTo": "2026-12-31" }

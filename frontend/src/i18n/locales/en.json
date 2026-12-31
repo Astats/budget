@@ -5,8 +5,7 @@
     "loading": "Loading…",
     "skipToContent": "Skip to main content",
     "notFound": "Page not found",
-    "backHome": "Back to the dashboard",
-    "comingSoon": "This page is not ready yet."
+    "backHome": "Back to the dashboard"
   },
   "offline": {
     "title": "You are offline",
@@ -218,6 +217,13 @@
       "coffee": "Coffee",
       "tag": "Tag"
     }
+  },
+  "importExport": {
+    "exportTitle": "Export to CSV",
+    "exportText": "Download all your transactions as a file that spreadsheet apps can open. The file is not encrypted, so keep it in a safe place.",
+    "exportAll": "Export all",
+    "exportView": "Export current view",
+    "exported": "Transactions exported. Your browser saves the file."
   },
   "settings": {
     "title": "Settings",

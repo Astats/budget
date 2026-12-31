@@ -10,6 +10,7 @@ import { routes } from '@/app/router';
 // The router loads these when they are needed. Loaded here already, because the first time takes Vitest
 // longer than `findBy…` waits.
 import '@/features/categories/CategoriesPage';
+import '@/features/import-export/ImportExportPage';
 import '@/features/settings/SettingsPage';
 import '@/features/transactions/TransactionEditorPages';
 import '@/features/transactions/TransactionsPage';

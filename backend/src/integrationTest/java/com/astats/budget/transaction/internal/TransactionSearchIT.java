@@ -9,7 +9,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.astats.budget.BudgetPostgres;
 import com.astats.budget.DatabaseTest;
 import com.astats.budget.TestUsers;
-import com.astats.budget.transaction.internal.TransactionService.Filter;
+import com.astats.budget.transaction.TransactionSelection;
 import com.astats.budget.transaction.internal.TransactionService.Sort;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
@@ -27,7 +27,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @DatabaseTest
 class TransactionSearchIT {
 
-    private static final Filter EVERYTHING = new Filter(null, List.of(), null, null, "");
+    private static final TransactionSelection EVERYTHING = new TransactionSelection(null, List.of(), null, null, "");
 
     @Autowired
     TransactionService service;

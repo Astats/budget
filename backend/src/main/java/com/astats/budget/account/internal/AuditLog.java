@@ -1,5 +1,7 @@
 package com.astats.budget.account.internal;
 
+import com.astats.budget.account.AuditEvent;
+import com.astats.budget.account.AuditTrail;
 import com.astats.budget.shared.CurrentUser;
 import com.astats.budget.shared.IdGenerator;
 import com.astats.budget.shared.web.RequestIdFilter;
@@ -20,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * tokens or e-mail addresses as details.
  */
 @Service
-public class AuditLog {
+public class AuditLog implements AuditTrail {
 
     private final JdbcClient jdbc;
     private final IdGenerator ids;
@@ -36,7 +38,7 @@ public class AuditLog {
         this.json = json;
     }
 
-    /** Records an event of the current user. */
+    @Override
     @Transactional
     public void record(AuditEvent event) {
         insert(currentUser.requireId(), event, Map.of());

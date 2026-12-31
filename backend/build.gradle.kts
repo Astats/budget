@@ -165,6 +165,8 @@ tasks.named<GenerateTask>("openApiGenerate") {
     generateApiDocumentation = false
     generateModelDocumentation = false
     cleanupOutput = true
+    // A binary answer is written while it is read (exports), not built first.
+    typeMappings = mapOf("file" to "org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody")
     configOptions =
         mapOf(
             "interfaceOnly" to "true",

@@ -29,10 +29,17 @@ public class RequestIdFilter extends OncePerRequestFilter {
     public static final String MDC_KEY = "requestId";
     static final String ATTRIBUTE = RequestIdFilter.class.getName() + ".id";
 
+    /** So that failures while an export is being sent are logged with the id too. */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String id = UUID.randomUUID().toString();
+        String known = requestId(request);
+        String id = known == null ? UUID.randomUUID().toString() : known;
         request.setAttribute(ATTRIBUTE, id);
         response.setHeader(HEADER, id);
         MDC.put(MDC_KEY, id);
