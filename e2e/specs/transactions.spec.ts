@@ -64,7 +64,7 @@ test('J2 with the keyboard alone @a11y', async ({ page, sessionPage, throwawayUs
   await expect(page.getByLabel('Category')).toBeFocused();
   await page.keyboard.type('Sal');
   await expect(page.getByLabel('Category')).toHaveValue(/.+/);
-  await page.getByLabel('Note').focus(); // the date has a different number of parts per browser
+  await page.getByLabel('Note', { exact: true }).focus(); // the date has a different number of parts per browser
   await page.keyboard.type('Bonus');
   await page.keyboard.press('Tab');
   await expect(transactions.button('Save')).toBeFocused();
@@ -82,7 +82,7 @@ test('J4 edit, delete and undo @smoke', async ({ page, sessionPage, throwawayUse
   await transactions.row('Lunch').getByRole('link').click();
   await expect(page.getByLabel('Amount')).toHaveValue('12.50');
   await page.getByLabel('Amount').fill('13');
-  await page.getByLabel('Note').fill('Dinner');
+  await page.getByLabel('Note', { exact: true }).fill('Dinner');
   await transactions.button('Save').click();
   await expect(transactions.row('Dinner')).toContainText('-€13.00');
 
@@ -110,20 +110,20 @@ test('J9 a second tab does not overwrite the change of the first @smoke', async 
   await transactions.open();
   await transactions.add({ amount: '12.50', category: 'Food', note: 'Lunch' });
   await transactions.row('Lunch').getByRole('link').click();
-  await expect(page.getByLabel('Note')).toHaveValue('Lunch');
+  await expect(page.getByLabel('Note', { exact: true })).toHaveValue('Lunch');
 
   const other = await context.newPage();
   await other.goto(page.url());
-  await other.getByLabel('Note').fill('First');
+  await other.getByLabel('Note', { exact: true }).fill('First');
   await other.getByRole('button', { name: 'Save' }).click();
   await expect(other.getByText('Transaction saved.')).toBeVisible();
 
-  await page.getByLabel('Note').fill('Second');
+  await page.getByLabel('Note', { exact: true }).fill('Second');
   await transactions.button('Save').click();
   await expect(page.getByRole('alert')).toContainText('changed elsewhere');
   await transactions.button('Reload').click();
-  await expect(page.getByLabel('Note')).toHaveValue('First');
-  await page.getByLabel('Note').fill('Second');
+  await expect(page.getByLabel('Note', { exact: true })).toHaveValue('First');
+  await page.getByLabel('Note', { exact: true }).fill('Second');
   await transactions.button('Save').click();
   await expect(transactions.row('Second')).toBeVisible();
 });
@@ -160,7 +160,7 @@ test('SEC-W01 notes and category names with HTML are shown as text @security', a
     await expect(transactions.rows.first()).toContainText(category);
   }
   await transactions.rows.first().getByRole('link').click();
-  await expect(page.getByLabel('Note')).toHaveValue(payloads.at(-1)?.note ?? '');
+  await expect(page.getByLabel('Note', { exact: true })).toHaveValue(payloads.at(-1)?.note ?? '');
 
   // The CSP would stop most of them too, but that would fail the test through the global guard.
   expect(await page.evaluate(() => 'xss' in window)).toBe(false);

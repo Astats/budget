@@ -34,7 +34,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.setViewportSize(viewport);
         await transactions.open();
         await expect(transactions.rows).toHaveCount(2);
+        await page.getByText('Categories (0 selected)').click();
+        await page.getByLabel('Period').selectOption('Custom dates');
+        await page.getByLabel('From').fill('2026-12-31');
+        await page.getByLabel('To', { exact: true }).fill('2026-01-01');
+        await expect(page.getByText('This is before the first day.')).toBeVisible();
         await expectAccessible(page, `transactions, ${size}`);
+        await transactions.button('Reset filters').click();
         // WCAG 1.4.10: nothing is wider than the screen, however long the note.
         await expect(transactions.row('Lunch').getByText('-€12.50')).toBeInViewport({ ratio: 1 });
         await page.getByRole('link', { name: 'New transaction' }).click();
@@ -46,7 +52,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expectAccessible(page, `new transaction with errors, ${size}`);
         await transactions.open();
         await transactions.row('Lunch').getByRole('link').click();
-        await expect(page.getByLabel('Note')).toHaveValue(/^Lunch/);
+        await expect(page.getByLabel('Note', { exact: true })).toHaveValue(/^Lunch/);
         await expectAccessible(page, `edit transaction, ${size}`);
         await transactions.button('Delete').click();
         await expect(transactions.rows).toHaveCount(1);

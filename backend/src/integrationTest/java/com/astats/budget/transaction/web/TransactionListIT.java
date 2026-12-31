@@ -9,6 +9,7 @@ import com.astats.budget.TestSessions.Reply;
 import com.astats.budget.TestUsers;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -22,18 +23,20 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.core.io.JsonStringEncoder;
 
-/** {@code GET /transactions}, compared with filtering and sorting the same rows in Java. */
+/** {@code POST /transactions/search}, compared with filtering and sorting the same rows in Java. */
 @ApiTest
 class TransactionListIT {
 
-    private static final String TRANSACTIONS = "/api/v1/transactions";
+    private static final String SEARCH = "/api/v1/transactions/search";
     private static final int ACTIVE = 60;
 
     private record Row(
             String id, String kind, long amount, String categoryId, String category, LocalDate date, String note) {}
 
-    private record Condition(String query, Predicate<Row> matches) {}
+    /** @param json a property of the filter */
+    private record Condition(String json, Predicate<Row> matches) {}
 
     @Autowired
     TestSessions.Factory sessions;
@@ -95,35 +98,39 @@ class TransactionListIT {
         LocalDate from = LocalDate.of(2026, 1, 3);
         LocalDate to = LocalDate.of(2026, 1, 9);
         List<Condition> conditions = List.of(
-                new Condition("&kind=expense", row -> row.kind().equals("expense")),
+                new Condition("\"kind\":\"expense\"", row -> row.kind().equals("expense")),
                 new Condition(
-                        "&categoryId=" + food + "&categoryId=" + salary,
+                        "\"categoryIds\":[\"" + food + "\",\"" + salary + "\"]",
                         row -> row.categoryId().equals(food) || row.categoryId().equals(salary)),
-                new Condition("&dateFrom=" + from, row -> !row.date().isBefore(from)),
-                new Condition("&dateTo=" + to, row -> !row.date().isAfter(to)),
                 new Condition(
-                        "&q=rent", row -> row.note().toLowerCase(Locale.ROOT).contains("rent")));
+                        "\"dateFrom\":\"" + from + "\"", row -> !row.date().isBefore(from)),
+                new Condition("\"dateTo\":\"" + to + "\"", row -> !row.date().isAfter(to)),
+                new Condition(
+                        "\"text\":\"rent\"",
+                        row -> row.note().toLowerCase(Locale.ROOT).contains("rent")));
 
         for (int chosen = 0; chosen < 1 << conditions.size(); chosen++) {
-            StringBuilder query = new StringBuilder("?size=500&sort=" + sort);
+            List<String> filter = new ArrayList<>();
             Predicate<Row> matches = row -> true;
             for (int i = 0; i < conditions.size(); i++) {
                 if ((chosen & 1 << i) != 0) {
-                    query.append(conditions.get(i).query());
+                    filter.add(conditions.get(i).json());
                     matches = matches.and(conditions.get(i).matches());
                 }
             }
+            String query = """
+                    {"size":500,"sort":"%s","filter":{%s}}""".formatted(sort, String.join(",", filter));
             List<String> expected = rows.stream()
                     .filter(matches)
                     .sorted(order(sort))
                     .map(Row::id)
                     .toList();
 
-            Reply reply = list(query.toString()).expect(200);
+            Reply reply = list(query).expect(200);
 
-            assertThat(expected).as(query.toString()).isNotEmpty();
-            assertThat(reply.texts("$.items[*].id")).as(query.toString()).isEqualTo(expected);
-            assertThat(reply.number("$.totalItems")).as(query.toString()).isEqualTo(expected.size());
+            assertThat(expected).as(query).isNotEmpty();
+            assertThat(reply.texts("$.items[*].id")).as(query).isEqualTo(expected);
+            assertThat(reply.number("$.totalItems")).as(query).isEqualTo(expected.size());
         }
     }
 
@@ -133,7 +140,8 @@ class TransactionListIT {
     void pages(String sort) {
         List<String> ids = new ArrayList<>();
         for (int page = 0; page <= ACTIVE / 7; page++) {
-            Reply reply = list("?size=7&page=" + page + "&sort=" + sort).expect(200);
+            Reply reply = list("""
+                    {"size":7,"page":%d,"sort":"%s"}""".formatted(page, sort)).expect(200);
             assertThat(reply.number("$.page")).isEqualTo(page);
             assertThat(reply.number("$.size")).isEqualTo(7);
             assertThat(reply.number("$.totalItems")).isEqualTo(ACTIVE);
@@ -148,7 +156,7 @@ class TransactionListIT {
     void defaults() {
         List<Row> expected = rows.stream().sorted(order("date,desc")).limit(50).toList();
 
-        Reply reply = list("").expect(200);
+        Reply reply = list("{}").expect(200);
 
         assertThat(reply.texts("$.items[*].id"))
                 .isEqualTo(expected.stream().map(Row::id).toList());
@@ -167,7 +175,8 @@ class TransactionListIT {
     @ParameterizedTest(name = "page {0} of size {1} has {2}")
     @CsvSource({"2,20,20", "3,20,0", "0,60,60", "1,60,0", "0,500,60", "59,1,1", "2147483647,500,0"})
     void pageEdges(int page, int size, int items) {
-        Reply reply = list("?page=" + page + "&size=" + size).expect(200);
+        Reply reply = list("""
+                {"page":%d,"size":%d}""".formatted(page, size)).expect(200);
 
         assertThat(reply.texts("$.items[*].id")).hasSize(items);
         assertThat(reply.number("$.totalItems")).isEqualTo(ACTIVE);
@@ -191,7 +200,7 @@ class TransactionListIT {
                 "'; DROP TABLE transactions; --",
                 ":userId",
                 "?",
-                "{q}",
+                "{text}",
                 "a+b&c=d#e",
                 "\uD83C\uDF55",
                 "\u00C4RGER"
@@ -204,7 +213,7 @@ class TransactionListIT {
         assertThat(reply.texts("$.items[*].note")).containsExactly("before " + text + " after");
         assertThat(search(text.toLowerCase(Locale.ROOT)).expect(200).number("$.totalItems"))
                 .isEqualTo(1);
-        assertThat(list("").number("$.totalItems")).isEqualTo(ACTIVE + 6);
+        assertThat(list("{}").number("$.totalItems")).isEqualTo(ACTIVE + 6);
     }
 
     @Test
@@ -213,49 +222,53 @@ class TransactionListIT {
         assertThat(search("").expect(200).number("$.totalItems")).isEqualTo(ACTIVE);
     }
 
-    @DisplayName("invalid parameters are 400 and name the parameter")
-    @ParameterizedTest(name = "{0}={1} -> {2}")
+    @DisplayName("invalid values are 400 and name the property")
+    @ParameterizedTest(name = "{0}: {1} -> {2} {3}")
     @CsvSource(
             delimiter = '|',
+            quoteCharacter = '\'',
             value = {
-                "size      |0                  |too-small",
-                "size      |501                |too-large",
-                "size      |ten                |invalid-type",
-                "page      |-1                 |too-small",
-                "page      |2147483648         |invalid-type",
-                "sort      |note,asc           |invalid-type",
-                "sort      |date               |invalid-type",
-                "sort      |date,desc; SELECT 1|invalid-type",
-                "kind      |both               |invalid-type",
-                "categoryId|food               |invalid-type",
-                "dateFrom  |2026-02-30         |invalid-type",
-                "dateTo    |31.01.2026         |invalid-type",
+                "size              |0                              |size              |too-small",
+                "size              |501                            |size              |too-large",
+                "size              |\"ten\"                        |size              |invalid-type",
+                "size              |null                           |size              |required",
+                "page              |-1                             |page              |too-small",
+                "page              |2147483648                     |page              |invalid-type",
+                "sort              |\"note,asc\"                   |sort              |invalid",
+                "sort              |\"DATE_ASC\"                   |sort              |invalid",
+                "sort              |\"date,desc; SELECT 1\"        |sort              |invalid",
+                "filter            |{\"kind\":\"both\"}            |filter.kind       |invalid",
+                "filter            |{\"categoryIds\":[\"food\"]}   |filter.categoryIds[0]|invalid-type",
+                "filter            |{\"dateFrom\":\"2026-02-30\"}  |filter.dateFrom   |invalid-type",
+                "filter            |{\"dateTo\":\"31.01.2026\"}    |filter.dateTo     |invalid-type",
+                "filter            |{\"userId\":\"x\"}             |filter.userId     |unknown-property",
             })
-    void invalidParameters(String name, String value, String code) {
-        alice.send(HttpMethod.GET, TRANSACTIONS + "?" + name + "={value}", null, null, value)
-                .expectFieldError(name, code);
+    void invalidValues(String name, String json, String field, String code) {
+        list("{\"" + name + "\":" + json + "}").expectFieldError(field, code);
     }
 
     @Test
     @DisplayName("the search text and the number of categories are limited")
     void limits() {
-        search("a\u0000b").expectFieldError("q", "invalid-format");
-        search("a".repeat(501)).expectFieldError("q", "invalid-size");
-        String category = "&categoryId=" + categoryId("food", "expense");
-        list("?size=1" + category.repeat(100)).expect(200);
-        list("?size=1" + category.repeat(101)).expectFieldError("categoryId", "invalid-size");
+        search("a\u0000b").expectFieldError("filter.text", "invalid-format");
+        search("a".repeat(501)).expectFieldError("filter.text", "invalid-size");
+        String category = "\"" + categoryId("food", "expense") + "\"";
+        filter("\"categoryIds\":[" + String.join(",", Collections.nCopies(100, category)) + "]")
+                .expect(200);
+        filter("\"categoryIds\":[" + String.join(",", Collections.nCopies(101, category)) + "]")
+                .expectFieldError("filter.categoryIds", "invalid-size");
     }
 
     @DisplayName("impossible date ranges are 422")
-    @ParameterizedTest(name = "{0} -> {1}")
+    @ParameterizedTest(name = "{0} to {1} -> {2}")
     @CsvSource({
-        "dateFrom=2026-01-02&dateTo=2026-01-01, date-range-reversed",
-        "dateFrom=2016-01-01&dateTo=2026-01-01, date-range-too-long",
-        "dateFrom=0000-01-01, date-out-of-range",
-        "dateTo=0000-12-31, date-out-of-range"
+        "2026-01-02, 2026-01-01, date-range-reversed",
+        "2016-01-01, 2026-01-01, date-range-too-long",
+        "0000-01-01, 2026-01-01, date-out-of-range",
+        "0000-01-01, 0000-12-31, date-out-of-range"
     })
-    void invalidRanges(String query, String code) {
-        list("?" + query).expectProblem(422, code);
+    void invalidRanges(String from, String to, String code) {
+        range(from, to).expectProblem(422, code);
     }
 
     @Test
@@ -265,18 +278,35 @@ class TransactionListIT {
                 .filter(row -> row.date().equals(LocalDate.of(2026, 1, 5)))
                 .count();
 
-        assertThat(list("?dateFrom=2026-01-05&dateTo=2026-01-05").expect(200).number("$.totalItems"))
+        assertThat(range("2026-01-05", "2026-01-05").expect(200).number("$.totalItems"))
                 .isEqualTo((int) onDay);
-        assertThat(list("?dateFrom=2017-01-01&dateTo=2026-12-31").expect(200).number("$.totalItems"))
+        assertThat(range("2017-01-01", "2026-12-31").expect(200).number("$.totalItems"))
                 .isEqualTo(ACTIVE);
     }
 
-    private Reply list(String query) {
-        return alice.send(HttpMethod.GET, TRANSACTIONS + query, null, null);
+    @Test
+    @DisplayName("SEC-W04: there is no way to search with a URL")
+    void notInTheUrl() {
+        Reply reply = alice.send(HttpMethod.GET, "/api/v1/transactions?q=rent", null, null);
+
+        assertThat(reply.status()).isEqualTo(405);
+    }
+
+    private Reply list(String json) {
+        return alice.send(HttpMethod.POST, SEARCH, null, json);
+    }
+
+    /** @param properties of the filter, as JSON */
+    private Reply filter(String properties) {
+        return list("{\"filter\":{" + properties + "}}");
+    }
+
+    private Reply range(String from, String to) {
+        return filter("\"dateFrom\":\"" + from + "\",\"dateTo\":\"" + to + "\"");
     }
 
     private Reply search(String text) {
-        return alice.send(HttpMethod.GET, TRANSACTIONS + "?q={text}", null, null, text);
+        return filter("\"text\":\"" + new String(JsonStringEncoder.getInstance().quoteAsCharArray(text)) + "\"");
     }
 
     private String categoryId(String name, String kind) {

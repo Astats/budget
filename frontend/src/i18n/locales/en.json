@@ -45,7 +45,8 @@
   },
   "transactions": {
     "empty": "No transactions yet.",
-    "latestOf": "The latest {{shown}} of {{total}} transactions.",
+    "noMatches": "No transactions match the filters.",
+    "shown": "Showing {{first}}–{{last}} of {{total}}",
     "unknownCategory": "Unknown category",
     "kind": "Type",
     "kinds": {
@@ -75,7 +76,51 @@
       "category": "Choose a category.",
       "date": "Enter a valid date.",
       "note": "The note is too long."
+    },
+    "filters": {
+      "title": "Filters",
+      "text": "Search notes",
+      "allKinds": "All types",
+      "period": "Period",
+      "allTime": "All time",
+      "from": "From",
+      "to": "To",
+      "categories": "Categories ({{count}} selected)",
+      "categoriesLegend": "Only these categories",
+      "reset": "Reset filters",
+      "errors": {
+        "reversed": "This is before the first day.",
+        "tooLong": "Choose at most 10 years."
+      }
+    },
+    "sortBy": "Sort by",
+    "sorts": {
+      "date,desc": "Date, newest first",
+      "date,asc": "Date, oldest first",
+      "amount,desc": "Amount, highest first",
+      "amount,asc": "Amount, lowest first",
+      "category,asc": "Category, A to Z",
+      "category,desc": "Category, Z to A",
+      "kind,asc": "Type, expenses first",
+      "kind,desc": "Type, income first"
+    },
+    "pages": {
+      "title": "Pages",
+      "previous": "Previous page",
+      "previousShort": "Previous",
+      "next": "Next page",
+      "nextShort": "Next",
+      "position": "Page {{page}} of {{pages}}",
+      "size": "Transactions per page",
+      "perPage": "{{count}} per page"
     }
+  },
+  "periods": {
+    "this-month": "This month",
+    "last-month": "Last month",
+    "this-year": "This year",
+    "last-12-months": "Last 12 months",
+    "custom": "Custom dates"
   },
   "categories": {
     "heading": {

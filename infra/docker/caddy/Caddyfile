@@ -7,10 +7,25 @@
 	# Nothing listens on :80, and the admin API is not needed.
 	auto_https disable_redirects
 	admin off
+
+	# All logs, also errors, which contain the request too. Query strings are logged, so no personal text
+	# may ever be in one (SEC-W04). Left out: all headers (cookies, CSRF token, redirects), and on sign-in
+	# paths the query string, which has one-time codes.
+	log {
+		output stdout
+		format filter {
+			request>headers delete
+			resp_headers delete
+			request>uri regexp ^(/(?:oauth2|login|logout)[^?]*)\?.* $1
+		}
+	}
 }
 
 https://localhost:8443 {
 	encode zstd gzip
+
+	# Access log: who asked for what. Goes through the filter above.
+	log
 
 	# Deferred (because of the "-" deletions), so these replace what the backend sends.
 	header {

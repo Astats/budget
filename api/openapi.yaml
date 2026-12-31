@@ -523,94 +523,6 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
 
   /api/v1/transactions:
-    get:
-      tags: [transactions]
-      operationId: listTransactions
-      summary: Search transactions
-      description: >-
-        One page of the transactions that match all given filters. A page after the last one is empty. An
-        unknown `categoryId` matches nothing.
-      parameters:
-        - name: kind
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/Kind'
-        - name: categoryId
-          in: query
-          required: false
-          description: Repeat it to get the transactions of any of these categories.
-          schema:
-            type: array
-            maxItems: 100
-            items:
-              type: string
-              format: uuid
-        - name: dateFrom
-          in: query
-          required: false
-          description: First day, inclusive. Can be used without `dateTo`.
-          schema:
-            $ref: '#/components/schemas/LocalDate'
-        - name: dateTo
-          in: query
-          required: false
-          description: Last day, inclusive. With `dateFrom`, the range is at most 10 years.
-          schema:
-            $ref: '#/components/schemas/LocalDate'
-        - name: q
-          in: query
-          required: false
-          description: Text the note must contain, ignoring case. There are no wildcards.
-          schema:
-            type: string
-            maxLength: 500
-            pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$'
-        - name: sort
-          in: query
-          required: false
-          schema:
-            $ref: '#/components/schemas/TransactionSort'
-        - name: page
-          in: query
-          required: false
-          description: 0-based page index.
-          schema:
-            type: integer
-            format: int32
-            minimum: 0
-            default: 0
-        - name: size
-          in: query
-          required: false
-          description: Transactions per page.
-          schema:
-            type: integer
-            format: int32
-            minimum: 1
-            maximum: 500
-            default: 50
-      responses:
-        '200':
-          description: The page.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TransactionPage'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '422':
-          description: >-
-            `date-range-reversed`: `dateTo` is before `dateFrom`. `date-range-too-long`: more than 10 years.
-            `date-out-of-range`: the year is not within 1 to 9999.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
     post:
       tags: [transactions]
       operationId: createTransaction
@@ -671,6 +583,52 @@ paths:
             is not within 1 to 9999. `category-kind-mismatch`: the category has another kind.
             `too-many-transactions`: the user already has 1,000,000 transactions.
             `idempotency-key-reused`: the key belongs to a request with other content.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/transactions/search:
+    post:
+      tags: [transactions]
+      operationId: searchTransactions
+      summary: Search transactions
+      description: >-
+        One page of the transactions that match all given filters; `{}` returns the latest ones. Changes
+        nothing. It is a `POST` because URLs end up in logs, and the search text must not (ADR 0017). A
+        page after the last one is empty. An unknown category matches nothing.
+      security:
+        - session: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionQuery'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: >-
+            `date-range-reversed`: `dateTo` is before `dateFrom`. `date-range-too-long`: more than 10 years.
+            `date-out-of-range`: the year is not within 1 to 9999.
           content:
             application/problem+json:
               schema:
@@ -1449,6 +1407,54 @@ components:
           format: int64
           minimum: 0
           description: Number of matching transactions on all pages.
+
+    TransactionFilter:
+      type: object
+      description: What the transactions must have in common. A condition that is left out matches everything.
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind'
+        categoryIds:
+          type: array
+          description: Any of these categories. An empty list matches everything.
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        dateFrom:
+          description: First day, inclusive. Can be used without `dateTo`.
+          $ref: '#/components/schemas/LocalDate'
+        dateTo:
+          description: Last day, inclusive. With `dateFrom`, the range is at most 10 years.
+          $ref: '#/components/schemas/LocalDate'
+        text:
+          type: string
+          description: Text the note must contain, ignoring case. There are no wildcards.
+          maxLength: 500
+          pattern: '^[^\x00-\x08\x0B\x0C\x0E-\x1F\x7F]*$'
+
+    TransactionQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        filter:
+          $ref: '#/components/schemas/TransactionFilter'
+        sort:
+          $ref: '#/components/schemas/TransactionSort'
+        page:
+          type: integer
+          format: int32
+          description: 0-based page index.
+          minimum: 0
+          default: 0
+        size:
+          type: integer
+          format: int32
+          description: Transactions per page.
+          minimum: 1
+          maximum: 500
+          default: 50
 
     TransactionSort:
       type: string

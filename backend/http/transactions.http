@@ -19,8 +19,16 @@ Content-Type: application/json
 %}
 
 ### Search
-GET {{host}}/api/v1/transactions?kind=expense&dateFrom=2026-12-01&dateTo=2026-12-31&q=shopping&sort=amount,desc&size=20
-Cookie: __Host-SESSION={{session}}
+POST {{host}}/api/v1/transactions/search
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+{
+  "filter": { "kind": "expense", "dateFrom": "2026-12-01", "dateTo": "2026-12-31", "text": "shopping" },
+  "sort": "amount,desc",
+  "size": 20
+}
 
 ### Change the amount
 PATCH {{host}}/api/v1/transactions/{{transactionId}}

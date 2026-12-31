@@ -1,6 +1,6 @@
 # 0012 — Build the transaction list query with JdbcClient
 
-- **Status:** accepted
+- **Status:** accepted; since ADR 0017 the request is `POST /transactions/search`
 - **Date:** 2026-12-30
 - **Step:** 1.6 Transaction queries
 

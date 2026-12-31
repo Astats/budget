@@ -57,14 +57,6 @@ describe('transaction list', () => {
     expect(await screen.findByText('No transactions yet.')).toBeInTheDocument();
   });
 
-  it('says so when there are more than it shows', async () => {
-    const { api, food } = setUp();
-    for (let i = 0; i < 51; i++) api.add({ categoryId: food });
-    renderApp('/transactions');
-
-    expect(await screen.findByText('The latest 50 of 51 transactions.')).toBeInTheDocument();
-  });
-
   it('shows notes and category names with HTML as text', async () => {
     const payload = '<img src=x onerror=alert(1)>';
     const { api, categories, food } = setUp();
@@ -74,6 +66,23 @@ describe('transaction list', () => {
 
     expect((await rows())[0]).toHaveTextContent(`${payload}${payload}$t(app.name)`);
     expect(container.querySelector('img')).toBeNull();
+  });
+});
+
+describe('filtered list', () => {
+  const FILTERED = '/transactions?kind=expense&sort=amount%2Casc';
+
+  it.each(['Save', 'Delete', 'Cancel'])('is shown again after "%s"', async (action) => {
+    const { api, food } = setUp();
+    api.add({ categoryId: food, note: 'Lunch' });
+    const { user, router } = renderApp(FILTERED);
+    await user.click(within((await rows())[0]!).getByRole('link'));
+    await amount();
+    await user.click(screen.getByRole(action === 'Cancel' ? 'link' : 'button', { name: action }));
+
+    await screen.findByRole('heading', { name: 'Transactions' });
+    const { pathname, search } = router.state.location;
+    expect(pathname + search).toBe(FILTERED);
   });
 });
 

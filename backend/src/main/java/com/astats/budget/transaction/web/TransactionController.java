@@ -2,8 +2,10 @@ package com.astats.budget.transaction.web;
 
 import com.astats.api.TransactionsApi;
 import com.astats.api.model.TransactionCreate;
+import com.astats.api.model.TransactionFilter;
 import com.astats.api.model.TransactionPage;
 import com.astats.api.model.TransactionPatch;
+import com.astats.api.model.TransactionQuery;
 import com.astats.api.model.TransactionSort;
 import com.astats.budget.shared.AmountMinor;
 import com.astats.budget.shared.Kind;
@@ -16,7 +18,6 @@ import com.astats.budget.transaction.internal.TransactionService.Page;
 import com.astats.budget.transaction.internal.TransactionService.Sort;
 import com.astats.budget.transaction.internal.TransactionService.Transaction;
 import java.net.URI;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -36,22 +37,12 @@ class TransactionController implements TransactionsApi {
     }
 
     @Override
-    public ResponseEntity<TransactionPage> listTransactions(
-            com.astats.api.model.@Nullable Kind kind,
-            @Nullable List<UUID> categoryId,
-            @Nullable LocalDate dateFrom,
-            @Nullable LocalDate dateTo,
-            @Nullable String q,
-            TransactionSort sort,
-            Integer page,
-            Integer size) {
-        var filter = new Filter(
-                kind == null ? null : Kind.fromApiValue(kind.getValue()),
-                Objects.requireNonNullElse(categoryId, List.of()),
-                dateFrom,
-                dateTo,
-                Objects.requireNonNullElse(q, ""));
-        Page found = transactions.list(filter, toSort(sort), page, size);
+    public ResponseEntity<TransactionPage> searchTransactions(TransactionQuery body) {
+        // The contract has defaults for these, and an explicit null is refused (JsonConfiguration).
+        TransactionSort sort = Objects.requireNonNull(body.getSort());
+        int page = Objects.requireNonNull(body.getPage());
+        int size = Objects.requireNonNull(body.getSize());
+        Page found = transactions.list(toFilter(body.getFilter()), toSort(sort), page, size);
         return ResponseEntity.ok(new TransactionPage()
                 .items(found.items().stream().map(TransactionController::toDto).toList())
                 .page(page)
@@ -104,6 +95,19 @@ class TransactionController implements TransactionsApi {
     @Override
     public ResponseEntity<com.astats.api.model.Transaction> restoreTransaction(UUID transactionId) {
         return withETag(ResponseEntity.ok(), transactions.restore(transactionId));
+    }
+
+    private static Filter toFilter(@Nullable TransactionFilter filter) {
+        if (filter == null) {
+            return new Filter(null, List.of(), null, null, "");
+        }
+        com.astats.api.model.Kind kind = filter.getKind();
+        return new Filter(
+                kind == null ? null : Kind.fromApiValue(kind.getValue()),
+                Objects.requireNonNullElse(filter.getCategoryIds(), List.of()),
+                filter.getDateFrom(),
+                filter.getDateTo(),
+                Objects.requireNonNullElse(filter.getText(), ""));
     }
 
     private static Sort toSort(TransactionSort sort) {
