@@ -22,12 +22,15 @@ const CHECKS = [
   ['frontend', 'typecheck', ...frontend('typecheck'), ROOT],
   ['frontend', 'test', ...frontend('test'), ROOT],
   ['frontend', 'build', ...frontend('build'), ROOT],
+  // Only static checks: running these tests needs the Compose stack (`pnpm test:e2e`).
+  ['e2e', 'lint', 'pnpm', ['--filter', 'e2e', 'lint'], ROOT],
+  ['e2e', 'typecheck', 'pnpm', ['--filter', 'e2e', 'typecheck'], ROOT],
 ];
 
 const groups = process.argv.slice(2);
 const unknown = groups.filter((g) => !CHECKS.some(([group]) => group === g));
 if (unknown.length > 0) {
-  console.error(`Unknown check group(s): ${unknown.join(', ')}. Use: api, backend, frontend.`);
+  console.error(`Unknown check group(s): ${unknown.join(', ')}. Use: api, backend, frontend, e2e.`);
   process.exit(2);
 }
 const selected = groups.length > 0 ? CHECKS.filter(([group]) => groups.includes(group)) : CHECKS;

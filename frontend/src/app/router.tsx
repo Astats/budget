@@ -1,0 +1,70 @@
+import { useTranslation } from 'react-i18next';
+import { Link, type RouteObject } from 'react-router';
+
+import { AppShell } from '@/components/layout/AppShell';
+import { FullScreen } from '@/components/layout/FullScreen';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { SessionGuard } from '@/features/session/SessionGuard';
+import { SignedOutPage } from '@/features/session/SignInScreen';
+import { SettingsPage } from '@/features/settings/SettingsPage';
+
+/** Stands in for the pages of Steps 2.2–2.5 and 3.1–3.3. */
+function ComingSoon({ titleKey }: { titleKey: string }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <PageHeader title={t(titleKey)} />
+      <p className="text-muted-foreground">{t('app.comingSoon')}</p>
+    </>
+  );
+}
+
+function NotFound() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <PageHeader title={t('app.notFound')} />
+      <Link className="underline" to="/">
+        {t('app.backHome')}
+      </Link>
+    </>
+  );
+}
+
+/** A bug in a page: the router catches what React would otherwise answer with a blank screen. */
+function RouteError() {
+  const { t } = useTranslation();
+  return (
+    <FullScreen>
+      <p role="alert" className="text-center">
+        {t('errors.generic')}
+      </p>
+    </FullScreen>
+  );
+}
+
+export const routes: RouteObject[] = [
+  {
+    errorElement: <RouteError />,
+    children: [
+      { path: 'signed-out', element: <SignedOutPage /> },
+      {
+        element: (
+          <SessionGuard>
+            <AppShell />
+          </SessionGuard>
+        ),
+        children: [
+          { index: true, element: <ComingSoon titleKey="nav.dashboard" /> },
+          { path: 'transactions', element: <ComingSoon titleKey="nav.transactions" /> },
+          { path: 'transactions/new', element: <ComingSoon titleKey="pages.newTransaction" /> },
+          { path: 'transactions/:id', element: <ComingSoon titleKey="pages.editTransaction" /> },
+          { path: 'categories', element: <ComingSoon titleKey="nav.categories" /> },
+          { path: 'import-export', element: <ComingSoon titleKey="nav.importExport" /> },
+          { path: 'settings', element: <SettingsPage /> },
+          { path: '*', element: <NotFound /> },
+        ],
+      },
+    ],
+  },
+];

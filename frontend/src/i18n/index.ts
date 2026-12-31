@@ -14,6 +14,23 @@ export const resources: Resource = Object.fromEntries(
   ]),
 );
 
+/** Locales offered in the settings. They decide number and date formats; texts use the closest translation. */
+export const LOCALE_OPTIONS: readonly string[] = [
+  'en-US',
+  'en-GB',
+  'de-DE',
+  'fr-FR',
+  'es-ES',
+  'it-IT',
+  'lv-LV',
+  'ja-JP',
+];
+
+/** Screen readers pronounce by this, so it names the language of the texts, not the locale. */
+function updateDocumentLanguage(): void {
+  document.documentElement.lang = i18n.resolvedLanguage ?? 'en';
+}
+
 export function initI18n(locale: string) {
   void i18n.use(initReactI18next).init({
     resources,
@@ -25,8 +42,14 @@ export function initI18n(locale: string) {
     returnNull: false,
     initAsync: false,
   });
-  document.documentElement.lang = locale;
+  updateDocumentLanguage();
   return i18n;
+}
+
+export async function changeLocale(locale: string): Promise<void> {
+  if (i18n.language === locale) return;
+  await i18n.changeLanguage(locale);
+  updateDocumentLanguage();
 }
 
 export { i18n };

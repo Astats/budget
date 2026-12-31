@@ -50,7 +50,7 @@ Expect an acknowledgement within 7 days. This is a personal learning project wit
 | # | STRIDE | Threat | Mitigations | Tests |
 |---|---|---|---|---|
 | T1 | I/E | **BOLA/IDOR**: user B reads or changes user A's data by guessing/obtaining ids | Session-derived user only; all queries scoped (Hibernate `@TenantId` + repository methods); **Postgres RLS** with `FORCE`; 404 for foreign ids; UUIDv7 ids | SEC-A01, SEC-A12, J8 |
-| T2 | S | Session hijacking | `HttpOnly`, `Secure`, `__Host-` cookie; TLS everywhere; idle 30 min / absolute 12 h; rotation on login; no tokens in the browser | SEC-A02, A05, W07 |
+| T2 | S | Session hijacking | `HttpOnly`, `Secure`, `__Host-` cookie; TLS everywhere; idle 30 min / absolute 12 h; rotation on login; no tokens in the browser | SEC-A02, A05, W07, J7 |
 | T3 | T | CSRF | SPA CSRF tokens (cookie → header) on every state-changing request; `SameSite=Lax`; JSON-only bodies (415 otherwise) | SEC-A03 |
 | T4 | T/I | XSS leading to data theft or actions | React escaping; banned sinks (lint); strict CSP without `unsafe-inline`/`unsafe-eval`; no third-party scripts; notes are plain text | SEC-W01, W02, W05 |
 | T5 | T | SQL injection | JPA/`JdbcClient` parameters only; allow-listed sort keys; escaped `ILIKE`; Semgrep rules | §4.3 query tests |
@@ -86,7 +86,10 @@ Expect an acknowledgement within 7 days. This is a personal learning project wit
 - Rate limit: 300 requests per minute and user, plus 10 imports/restores per hour → `429` with
   `Retry-After`. Requests without a session are limited only at the edge (Step 6.5).
 - CSRF: `XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header (Spring Security SPA mode).
-- API calls without a session → `401 application/problem+json`, never a redirect; the SPA navigates to the sign-in endpoint.
+- API calls without a session → `401 application/problem+json`, never a redirect; the SPA shows a sign-in screen that links to the sign-in endpoint.
+- The SPA forgets all user data when a call returns 401, at sign-out, and when the session's end passes without
+  activity. A page the browser restores for the back button is loaded again. The SPA never polls, because that
+  would keep an unattended session alive (ADR 0014).
 
 ## Authorization and multi-tenancy *(planned — Steps 1.2–1.5)*
 

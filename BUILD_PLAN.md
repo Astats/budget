@@ -1145,10 +1145,15 @@ repo and CI.
   than a `long` holds. `no-unused-components` is on (`PageMeta` removed). `backend/http/*.http`: all 17 requests
   sent to `bootTestRun` by a script after a Keycloak sign-in, not yet run in IntelliJ. Not run in the Compose
   stack: no change to topology, roles or migrations. ADR 0013.
-- [ ] 🏁 M0 tagged `v0.0.1`
+- [x] 🏁 M0 tagged `v0.0.1` — 2026-12-31 — on the merge of PR #12 (CI and CodeQL green on `main`).
 
 ### Phase 2 — Frontend MVP
-- [ ] 2.1 App shell, authentication flow and settings
+- [x] 2.1 App shell, authentication flow and settings — 2026-12-31 — TanStack Query 5.109.0, React Router 8.5.5,
+  lucide-react 1.97.0; Playwright 1.66.1 and axe 4.14.1 in the new `e2e` package. 100 frontend tests; 16 E2E tests
+  (J1, J7, J14, settings, SEC-W02/W03/W05/W07, axe in light and dark, desktop and phone), run three times in a row
+  against an isolated Compose stack (app image from a host jar, web image from a host build). Breaking the cache
+  clearing, the clock correction, the `ETag` or the no-polling rule each makes tests fail. The E2E job is added to
+  `ci.yml` (first run: this PR). Transactions, categories, import/export and the dashboard are placeholders. ADR 0014.
 - [ ] 2.2 Categories UI
 - [ ] 2.3 Transactions CRUD UI
 - [ ] 2.4 Transaction list: sorting, filtering, pagination
@@ -1195,6 +1200,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-31 — ADR 0014: the SPA computes the session's end from `GET /me` and never polls; E2E tests that change an
+  account create their own Keycloak user.
 - 2026-12-30 — ADR 0013: reports read the `transactions` table with their own SQL; `MoneyTotal` is a `BigInteger`;
   the current month is the one in UTC.
 - 2026-12-30 — ADR 0012: the list query uses `JdbcClient` with constant SQL fragments and bind parameters; every
@@ -1231,7 +1238,6 @@ repo and CI.
 - Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.
 - Phase 2: list items carry no version, so the SPA needs a `GET` before each change. If that hurts, add
   `version` to the list schemas.
-- Step 2.1: the SPA must handle `/?sign-in=failed` and the page `/signed-out` (return path after logout).
 - 🧑 Owner: drop the trigram index on `note`? Under RLS the app can't use it (ADR 0008). Search takes 5 ms for
   10,000 rows and 38 ms for 50,000 without it. The index makes inserting notes about 12 times slower and is twice
   as large as the notes. Recommendation: drop it in a migration, and change §4.1 and §4.2 (ADR 0012).

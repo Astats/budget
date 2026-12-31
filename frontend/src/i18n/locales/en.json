@@ -1,13 +1,79 @@
 {
   "app": {
     "name": "Budget",
-    "hello": "Hello Budget",
-    "tagline": "Track income and expenses, on any device."
+    "tagline": "Track income and expenses, on any device.",
+    "loading": "Loading…",
+    "skipToContent": "Skip to main content",
+    "notFound": "Page not found",
+    "backHome": "Back to the dashboard",
+    "comingSoon": "This page is not ready yet."
   },
-  "theme": {
-    "label": "Theme",
-    "light": "Light",
-    "dark": "Dark",
-    "system": "System"
+  "nav": {
+    "main": "Main",
+    "dashboard": "Dashboard",
+    "transactions": "Transactions",
+    "categories": "Categories",
+    "importExport": "Import / Export",
+    "settings": "Settings"
+  },
+  "pages": {
+    "newTransaction": "New transaction",
+    "editTransaction": "Edit transaction"
+  },
+  "common": {
+    "save": "Save",
+    "reload": "Reload",
+    "tryAgain": "Try again"
+  },
+  "session": {
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…",
+    "signInTitle": "Sign in to Budget",
+    "signedOutTitle": "You are signed out",
+    "signedOutText": "To use Budget again, sign in.",
+    "ended": "Your session ended. Sign in again to continue.",
+    "deleted": "Your account and all its data were deleted.",
+    "signInFailed": "Signing in did not work. Please try again.",
+    "expiring": "Your session ends at {{time}} because you have not been active.",
+    "limit": "Your session ends at {{time}}. It cannot be extended: save your changes, then sign in again.",
+    "stay": "Stay signed in"
+  },
+  "settings": {
+    "title": "Settings",
+    "general": "General",
+    "baseCurrency": "Base currency",
+    "baseCurrencyHint": "Used by default for new transactions.",
+    "language": "Language and region",
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "saved": "Settings saved.",
+    "changedElsewhere": "Your settings were changed elsewhere. Reload them, then make your change again.",
+    "deleteTitle": "Delete account",
+    "deleteText": "Deletes your transactions, categories and settings for good. This cannot be undone.",
+    "deleteConfirm": "Type {{word}} to confirm",
+    "deleteSubmit": "Delete my account"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "codes": {
+      "rate-limited": "Too many requests. Wait a moment, then try again.",
+      "service-unavailable": "The service is not available right now. Please try again later.",
+      "precondition-failed": "This was changed elsewhere. Reload it, then make your change again.",
+      "validation-failed": "Some values are not valid.",
+      "unknown-currency": "This currency is not supported."
+    },
+    "fields": {
+      "required": "This field is required.",
+      "too-small": "The value is too small.",
+      "too-large": "The value is too large.",
+      "invalid-size": "The length is not valid.",
+      "invalid-format": "The format is not valid.",
+      "invalid": "This value is not valid."
+    }
   }
 }

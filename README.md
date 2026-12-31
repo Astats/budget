@@ -8,7 +8,7 @@ It is a server-centric rebuild of [IWA-2](../IWA-2) (a local-first, encrypted, o
 are the same; the architecture is deliberately different, because the goal of this project is to **learn
 cloud-native Java, AWS, containers and Kubernetes** by building something real end to end.
 
-> **Status:** the backend API is complete (Phase 1); the web UI comes next (Phase 2). An AI coding agent builds it step by step from
+> **Status:** the backend API is complete (Phase 1); the web UI is under construction (Phase 2). An AI coding agent builds it step by step from
 > [BUILD_PLAN.md](BUILD_PLAN.md). Progress is tracked in [BUILD_PLAN.md §10](BUILD_PLAN.md#10-progress-tracker).
 
 ## Documents
@@ -92,8 +92,8 @@ pnpm --filter frontend build
 pnpm --filter frontend format                         # Prettier
 ```
 
-Run the backend (`.\gradlew.bat bootTestRun` in `backend/`) alongside `pnpm dev` for API calls. To sign
-in, open http://localhost:5173/oauth2/authorization/keycloak and use `alice` / `alice-dev-only` (dev-only).
+Run the backend (`.\gradlew.bat bootTestRun` in `backend/`) alongside `pnpm dev` for API calls. Open
+http://localhost:5173 and sign in as `alice` / `alice-dev-only` (dev-only).
 
 ## API contract (`api/`) and the full check
 
@@ -105,7 +105,7 @@ types are generated from it on every build and never committed.
 pnpm lint:api        # Redocly lint of the contract
 pnpm codegen:drift   # regenerate everything; fails if the working tree changes
 pnpm check           # the always-green gate: api, backend (gradlew check), frontend (lint, typecheck, test, build)
-pnpm check frontend  # only some groups: api, backend, frontend
+pnpm check frontend  # only some groups: api, backend, frontend, e2e
 ```
 
 `pnpm check` needs Docker running (backend integration tests use Testcontainers).
@@ -125,8 +125,7 @@ pnpm stack:logs app      # follow one service's logs
 pnpm stack:down          # stop (keeps data); add --volumes to delete the data too
 ```
 
-Sign in at https://localhost:8443/oauth2/authorization/keycloak (the SPA gets a button in Step 2.1), then
-open https://localhost:8443/api/v1/me.
+Open https://localhost:8443 and sign in.
 
 | What | Where |
 |---|---|
@@ -151,10 +150,25 @@ certutil -user -addstore Root caddy-local-root.crt
 The root lives in the `caddy_data` volume: after `pnpm stack:down --volumes` Caddy makes a new one.
 Remove the old one in `certmgr.msc` (Current User → Trusted Root Certification Authorities).
 
+## End-to-end tests (`e2e/`)
+
+Playwright drives a real browser against the running stack: same images, headers and sign-in as production.
+
+```powershell
+pnpm --filter e2e exec playwright install chromium    # once, and after a Playwright update
+pnpm stack:up
+pnpm test:e2e                                         # Chromium; test:a11y and test:security run a part
+```
+
+Tests that change settings or delete an account create their own Keycloak user, so the data of `alice` and
+`bob` stays as it is. Every test also fails on console errors, CSP violations, requests to other origins and
+unexpected browser storage or cookies (`e2e/fixtures/guard.ts`). `E2E_BASE_URL` points the tests at another
+address. A failed local run keeps a trace in `e2e/test-results`; it contains session cookies, so don't share it.
+
 ## Continuous integration (`.github/workflows/`)
 
 Every pull request and every push to `main` runs [`ci.yml`](.github/workflows/ci.yml): `pnpm check`,
-the images (amd64; arm64 too on `main`) with a Trivy gate and the Compose smoke test, and gitleaks,
+the images (amd64; arm64 too on `main`) with a Trivy gate, the Compose smoke test and the E2E tests, and gitleaks,
 OSV-Scanner, Semgrep and Trivy fs. [`codeql.yml`](.github/workflows/codeql.yml) runs CodeQL. Dependency
 updates come from Renovate ([`renovate.json`](renovate.json)) as pull requests that must pass CI.
 Decisions: [ADR 0006](docs/adr/0006-ci-pipeline-and-dependency-updates.md).
