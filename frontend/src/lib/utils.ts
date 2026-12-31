@@ -5,3 +5,8 @@ import { twMerge } from 'tailwind-merge';
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
+
+/** Options of a select. The current value is always offered, also if this version doesn't know it. */
+export function withCurrent(options: readonly string[], current: string): readonly string[] {
+  return options.includes(current) ? options : [current, ...options];
+}

@@ -1,0 +1,6 @@
+date,kind,amount,currency,category,note,id
+2026-01-01,expense,1.00,EUR,<script>window.xss=1</script>,<script>window.xss=1</script>,
+2026-01-02,expense,2.00,EUR,<img src=x onerror=window.xss=1>,<img src=x onerror=window.xss=1>,
+2026-01-03,expense,3.00,EUR,<svg onload=window.xss=1>,<svg onload=window.xss=1>,
+2026-01-04,expense,4.00,EUR,<iframe srcdoc=<script>top.xss=1</script>>,<a href=javascript:window.xss=1>click</a>,
+2026-01-05,expense,5.00,EUR,$t(app.name) {{name}} &lt;b&gt;,$t(app.name) {{name}} &lt;b&gt;,

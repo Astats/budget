@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { api } from './client';
+import { CATEGORIES_KEY, TRANSACTIONS_KEY } from './query-keys';
 import type { components } from './schema';
 
 export type Category = components['schemas']['Category'];
@@ -15,7 +16,6 @@ export interface VersionedCategory {
   etag: string;
 }
 
-const CATEGORIES_KEY = ['categories'] as const;
 const ACTIVE_KEY = [...CATEGORIES_KEY, 'active'] as const;
 const DELETED_KEY = [...CATEGORIES_KEY, 'deleted'] as const;
 const ORDER_KEY = ['reorder-categories'] as const;
@@ -127,7 +127,12 @@ export function useDeleteCategory() {
       });
       return moved;
     },
-    onSettled: () => refreshLists(queryClient),
+    // Moved transactions have another category now, also if deleting failed afterwards.
+    onSettled: () =>
+      Promise.all([
+        refreshLists(queryClient),
+        queryClient.invalidateQueries({ queryKey: TRANSACTIONS_KEY }),
+      ]),
   });
 }
 
