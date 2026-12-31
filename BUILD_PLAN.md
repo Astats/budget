@@ -1173,7 +1173,11 @@ repo and CI.
   integration tests, 320 frontend tests, 31 E2E tests (J5, J8, SEC-W04 new; the new ones also on the phone project)
   against an isolated Compose stack. Ten deliberate bugs each make a test fail. Initial JS is 213 KB gzip (budget in
   2.6: 250).
-- [ ] 2.5 Dashboard
+- [x] 2.5 Dashboard — 2026-12-31 — recharts 3.11.3, in its own chunk of 122 KB gzip; initial JS is 216 KB gzip (budget in
+  2.6: 250). Colors from IWA-2, validated again on our cards. 33 E2E tests (J2 and J3 now check the totals, SEC-W01 the
+  dashboard too, axe with data in light and dark, desktop and phone) against an isolated Compose stack. Eight deliberate
+  bugs, among them reports that aren't refreshed and totals as floats, each make a component test fail. Backend and
+  contract unchanged. ADR 0018.
 - [ ] 2.6 PWA shell and production build
 - [ ] 🏁 M1 tagged `v0.1.0`
 
@@ -1216,6 +1220,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-31 — ADR 0018: charts show only the base currency, each with a table of exact amounts; Recharts is loaded
+  separately; report cache keys start with that of transactions; the current month stays the one in UTC.
 - 2026-12-31 — ADR 0017: `POST /transactions/search` replaces `GET /transactions`, because the search text must not be in
   a URL (SEC-W04); the list's other state is only in the address; Caddy writes an access log.
 - 2026-12-31 — ADR 0016: a currency's decimals come from our own table, as in Java, not from `Intl`; one idempotency key
@@ -1255,10 +1261,8 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
-- Step 2.5: every change of a transaction and moving a category's transactions must also refresh the cached reports
-  (`useRefreshAfterChange`, `useDeleteCategory`).
-- Step 2.5: should the client send its current month to `/reports/monthly`? The server uses UTC, which is up to
-  14 hours off (ADR 0013).
+- On a phone, the message "Transaction saved." covers the "Save" button of the next new transaction until it goes away.
+  SEC-W01 times out on the `mobile-chrome` project because of it (CI runs only Chromium). Move the message?
 - Steps 6.4, 6.5: the logs of the load balancer and CloudFront must leave out query strings on sign-in paths, as Caddy's
   does (ADR 0017).
 - Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.

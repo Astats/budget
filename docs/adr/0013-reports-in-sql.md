@@ -27,8 +27,8 @@ time zone, and how large a total can get.
 
 ## Consequences
 
-- Around the turn of a month, "current" is up to 14 hours off for users far from UTC. If that matters, the
-  client could send its month (open question in the tracker).
+- Around the turn of a month, "current" is up to 14 hours off for users far from UTC. ADR 0018 keeps it that
+  way.
 - Every request adds up all rows of the period. Step 4.3 measures whether that is fast enough.
 
 ## Learn more

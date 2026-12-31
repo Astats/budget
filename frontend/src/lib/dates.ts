@@ -11,6 +11,15 @@ export function formatDate(isoDate: string, locale: string): string {
   );
 }
 
+/** Formats a calendar month (YYYY-MM), for example "Dec 2026". */
+export function formatMonth(isoMonth: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${isoMonth}-01T00:00:00Z`));
+}
+
 /** Whether the text is a day that exists, as YYYY-MM-DD. */
 export function isIsoDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || text < '0001') return false;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatDate, isIsoDate, presetRange, rangeProblem, toIsoDate } from './dates';
+import { formatDate, formatMonth, isIsoDate, presetRange, rangeProblem, toIsoDate } from './dates';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -19,6 +19,7 @@ describe.each(['Pacific/Kiritimati', 'UTC', 'Pacific/Pago_Pago'])('in the time z
 
     expect(formatDate('2026-12-31', 'en-US')).toBe('Dec 31, 2026');
     expect(formatDate('2026-01-01', 'de-DE')).toBe('01.01.2026');
+    expect(formatMonth('2026-01', 'en-US')).toBe('Jan 2026');
   });
 });
 

@@ -42,9 +42,17 @@ export function problem(status: number, code: string, errors?: Schemas['FieldErr
   });
 }
 
-/** Default handlers shared by all tests: a signed-in user. Tests add their own with `server.use(...)`. */
+/**
+ * Default handlers shared by all tests: a signed-in user without any data, on whatever
+ * page. Tests add their own with `server.use(...)`.
+ */
 export const handlers: RequestHandler[] = [
   http.get('*/api/v1/info', () => HttpResponse.json(fixtures.info)),
   http.get('*/api/v1/me', () => meEndingIn(30 * 60_000)),
   http.get('*/api/v1/settings', () => settingsResponse(fixtures.settings, 0)),
+  http.get('*/api/v1/categories', () => HttpResponse.json({ items: [] })),
+  http.get('*/api/v1/reports/:name', () => HttpResponse.json({ items: [] })),
+  http.post('*/api/v1/transactions/search', () =>
+    HttpResponse.json({ items: [], page: 0, size: 5, totalItems: 0 }),
+  ),
 ];

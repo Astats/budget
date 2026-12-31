@@ -169,7 +169,7 @@ export function TransactionsPage() {
                 }}
               />
             ) : (
-              <TransactionCards rows={rows} />
+              <TransactionCards rows={rows} label={t('nav.transactions')} />
             )}
             <Pagination page={params.page} pages={pages} size={params.size} onChange={change} />
           </>

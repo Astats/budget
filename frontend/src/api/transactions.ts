@@ -54,6 +54,13 @@ export function useTransactionPage(query: TransactionQuery) {
   return result;
 }
 
+const LATEST: TransactionQuery = { filter: {}, sort: 'date,desc', page: 0, size: 5 };
+
+/** The latest few, whatever they are. */
+export function useLatestTransactions() {
+  return useQuery(pageOptions(LATEST));
+}
+
 /** One transaction with its version, to change it. Never cached: an old version is of no use. */
 export function useTransaction(id: string) {
   return useQuery({

@@ -46,7 +46,8 @@ export class TransactionsPage {
   async add({ kind, amount, currency, category, date, note }: TransactionInput): Promise<void> {
     await this.page.getByRole('link', { name: 'New transaction' }).click();
     if (kind) await this.page.getByRole('radio', { name: kind }).check();
-    await this.page.getByLabel('Amount').fill(amount);
+    // By role: on the way here, the summary of a dashboard chart has the word too.
+    await this.page.getByRole('textbox', { name: 'Amount' }).fill(amount);
     if (currency) await this.page.getByLabel('Currency').selectOption(currency);
     await this.page.getByLabel('Category').selectOption({ label: category });
     if (date) await this.page.getByLabel('Date').fill(date);

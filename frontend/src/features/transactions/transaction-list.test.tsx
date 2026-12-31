@@ -352,6 +352,18 @@ describe('pages', () => {
   });
 });
 
+it('gets its filters back from the editor, whatever the address looks like', async () => {
+  addThree();
+  const { user, router } = renderApp('/transactions/?kind=income');
+  await showsNotes('Pay');
+
+  await user.click(screen.getByRole('link', { name: /Pay/ }));
+  await user.click(await screen.findByRole('link', { name: 'Cancel' }));
+
+  await showsNotes('Pay');
+  expect(router.state.location.search).toBe('?kind=income');
+});
+
 it('keeps the filters usable when loading fails', async () => {
   addThree();
   const { user } = renderApp('/transactions');
