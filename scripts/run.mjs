@@ -12,11 +12,13 @@ export const IS_WINDOWS = process.platform === 'win32';
 export const GRADLEW = path.join(ROOT, 'backend', IS_WINDOWS ? 'gradlew.bat' : 'gradlew');
 
 /**
- * Runs a command with inherited output and returns its exit code. Commands and arguments are
- * constants from our scripts (never user input); the shell is needed on Windows for .bat/.cmd.
+ * Runs a command and returns its exit code. Its output is inherited, or goes to the open file
+ * descriptor `output`. Commands and arguments are constants from our scripts (never user input); the
+ * shell is needed on Windows for .bat/.cmd.
  */
-export function run(command, args, { cwd = ROOT } = {}) {
-  const result = spawn(command, args, { cwd, stdio: 'inherit' });
+export function run(command, args, { cwd = ROOT, output } = {}) {
+  const stdio = output === undefined ? 'inherit' : ['ignore', output, output];
+  const result = spawn(command, args, { cwd, stdio });
   if (result.error) {
     console.error(result.error.message);
     return 1;

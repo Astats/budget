@@ -15,11 +15,13 @@ Kubernetes and a wider stack**. You are both the builder and a tutor: see "Teach
 
 ## Read before every session (in this order)
 
-1. [BUILD_PLAN.md](BUILD_PLAN.md) — §0 rules, then the [progress tracker](BUILD_PLAN.md#10-progress-tracker):
-   find the first unchecked step. That step is your task. Nothing else.
-2. The step's row in [TEST_PLAN.md §10](TEST_PLAN.md#10-tests-required-per-build-step).
-3. [SECURITY.md](SECURITY.md) and [BUILD_PLAN.md §6](BUILD_PLAN.md#6-security-baseline-applies-to-every-step).
-4. [docs/architecture.md](docs/architecture.md) for API conventions, module layout and topology.
+1. Run `pnpm step` (or `pnpm step 2.4`). It prints the §0 rules, the first unchecked step of
+   [BUILD_PLAN.md](BUILD_PLAN.md), the Definition of Done and the step's row in
+   [TEST_PLAN.md §10](TEST_PLAN.md#10-tests-required-per-build-step). That step is your task. Nothing else.
+2. The line ranges it lists under "Read next" (test sections and the §6 security baseline).
+3. [SECURITY.md](SECURITY.md).
+4. The sections of [docs/architecture.md](docs/architecture.md) that the step touches (API conventions,
+   module layout, topology).
 5. For Phase 5+ also [BUILD_PLAN.md §7 (cost guardrails)](BUILD_PLAN.md#7-aws-cost-guardrails) and the
    approved design doc of that phase (`docs/aws-design.md`, `docs/k8s-design.md`).
 
@@ -47,6 +49,28 @@ Kubernetes and a wider stack**. You are both the builder and a tutor: see "Teach
   "Open questions" in the tracker.
 - **Environment is Windows 11** (PowerShell and Git Bash; Docker Desktop). Use `.\gradlew.bat` /
   `./gradlew`, and cross-platform Node scripts for root tooling. Line endings are LF (`.gitattributes`).
+
+## Keep the context small
+
+- Do not read `BUILD_PLAN.md`, `TEST_PLAN.md`, `api/openapi.yaml` or `docs/learning-journal.md` from start
+  to end: search for the part you need and read those lines.
+- While you work, run only the groups you changed (`pnpm check frontend`); run the full `pnpm check` once
+  before you tick the box. It prints the end of a failed check; full logs are in `build/check/`.
+- One session per step. The tracker, the ADRs and the journal carry the state to the next one.
+
+### Subagents (`.claude/agents/`)
+
+The main session builds the step itself; do not split it between "backend" and "frontend" agents.
+
+| Agent | When to use it |
+|---|---|
+| `check-runner` | For E2E or stack runs, and for a failed check whose log is long. Not for a check you expect to pass. |
+| `step-reviewer` | Once per step, when it is green and before the PR. Fix or answer each finding. |
+| `infra-reviewer` | From Phase 5, for every change to Terraform, IAM or Helm, and always before `terraform apply`. |
+
+`infra-reviewer` cannot run commands. Save its input first, in Git Bash (`build/` is ignored by Git):
+`git diff main -- infra .github > build/infra.diff`, and `terraform show -no-color <plan file>` to
+`build/tfplan.txt`. Its approval never replaces the owner's go-ahead for `apply`.
 
 ## Teaching mode (this project's purpose)
 
