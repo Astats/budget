@@ -139,7 +139,7 @@ frontend/src/
 | `GET /api/v1/reports/totals` | session | `dateFrom`, `dateTo` (both required) → per-currency income/expense/balance |
 | `GET /api/v1/reports/by-category` | session | `dateFrom`, `dateTo`, `kind` (all required) → per category and currency |
 | `GET /api/v1/reports/monthly` | session | `months` (≤ 24, default 12), `currency` (required) → income vs expense per month, up to the current month in UTC |
-| `POST /api/v1/imports` | session + CSRF | Multipart CSV upload → `ImportJob` preview (201) |
+| `POST /api/v1/imports` | session + CSRF | Multipart CSV upload (own format or Monefy, detected from the header) → `ImportJob` preview (201) |
 | `GET /api/v1/imports/{id}` | session | Job status and summary |
 | `GET /api/v1/imports/{id}/errors.csv` | session | Row errors as CSV |
 | `POST /api/v1/imports/{id}/commit` | session + CSRF (+ Idempotency-Key) | `{ skipDuplicates, createMissingCategories }` → result counts |

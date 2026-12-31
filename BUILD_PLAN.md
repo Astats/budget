@@ -79,7 +79,7 @@ Markers used in steps: 🧑 **HUMAN** = only the owner can do it (accounts, mone
 | F2 | Manage **categories** (name, kind, color, icon, order). Seed defaults for a new account. Deleting a category in use is blocked; the UI offers to reassign its transactions first. |
 | F3 | List transactions with **sorting** (date, amount, category, kind), **filtering** (kind, categories, date range, text search in note) and **pagination**. |
 | F4 | **Dashboard**: income, expense and balance per currency for a period; expenses by category; last 12 months income vs expense; recent transactions. |
-| F5 | **CSV import** with preview, per-row validation errors, duplicate detection, and an all-or-nothing commit. |
+| F5 | **CSV import** with preview, per-row validation errors, duplicate detection, and an all-or-nothing commit. Accepts the app's own format (§4.4) and exports of the **Monefy** app (§4.4.1), recognised by the header row. |
 | F6 | **CSV export** of all transactions or of the current filtered view. |
 | F7 | **Account data export and restore** (versioned JSON file; restore = replace or merge). Replaces IWA-2's encrypted cloud backups: durability now comes from the database's own backups (RDS automated backups + PITR). |
 | F8 | **Sign-in** with an OIDC provider (Keycloak locally, Amazon Cognito on AWS), server-side session with idle and absolute timeouts, sign-out. Replaces IWA-2's passphrase/app lock. |
@@ -111,7 +111,7 @@ Markers used in steps: 🧑 **HUMAN** = only the owner can do it (accounts, mone
 | Zod schemas shared client/server | OpenAPI contract → generated Spring interfaces and TypeScript types |
 | Android app (Capacitor) | Out of scope (the responsive PWA works on phones) |
 | Custom sync protocol | Not needed: one source of truth |
-| Reused unchanged | Domain rules (§4.2), CSV format (§4.4), default categories, UX flows, i18n strings, E2E journeys |
+| Reused unchanged | Domain rules (§4.2), CSV format (§4.4; the Monefy import in §4.4.1 is new), default categories, UX flows, i18n strings, E2E journeys |
 
 ---
 
@@ -328,6 +328,35 @@ user always comes from the session.
 - **Formula-injection protection on export:** a cell starting (after optional whitespace) with `=`, `+`,
   `-`, `@`, TAB, CR, or `'` gets a leading `'`; import removes exactly one leading `'`, so export → import
   round-trips exactly. Amounts are written without sign.
+
+#### 4.4.1 Monefy CSV (import only)
+
+The export file of the Monefy app. The user doesn't choose a format: the header row decides. After a BOM is
+stripped, names trimmed and case ignored, a Monefy file has exactly these eight columns in this order:
+
+```
+date,account,category,amount,currency,converted amount,currency,description
+02/10/2016,Cash,Transport,-5.6,EUR,-5.6,EUR,Bus ticket
+```
+
+Any other header is read as the format of §4.4, with its errors for missing columns.
+
+| Column | Rule |
+|---|---|
+| 1 `date` | `dd/MM/yyyy`, parsed strictly. Never guess `MM/dd`: an impossible date is a row error. |
+| 2 `account` | Not imported, because the app has no accounts. The preview says so. |
+| 3 `category` | Trimmed (Monefy keeps trailing spaces), then matched by name and kind as in §4.4. |
+| 4 `amount` | Signed: negative → `expense`, positive → `income`, zero → row error. The stored amount has no sign. Decimals as in §4.4. |
+| 5 `currency` | Currency of the transaction. |
+| 6, 7 `converted amount`, `currency` | Ignored: no FX conversion (AD9). |
+| 8 `description` | → `note`, trimmed; may be empty. |
+
+- `currency` occurs twice, so columns are read **by position**, not by name.
+- There is no `id`: duplicates are found by the tuple of §4.4, compared after trimming, so importing the same
+  file again finds every row. Equal rows *within* one file are separate transactions, not duplicates.
+- The leading `'` is **not** removed: Monefy doesn't write our formula escape, so it belongs to the text.
+- Blank lines (Monefy ends the file with one) are skipped. Limits, delimiter detection, staging and commit
+  are those of §4.4. After parsing, both formats are the same rows; only the reader differs.
 
 ### 4.5 Account export file (v1)
 
@@ -778,15 +807,21 @@ bounded memory (measure heap in the test); audit `DATA_EXPORTED`; E2E SEC-W10.
   limits while parsing, validation of every row (never stop at the first error), duplicate detection,
   staged into `import_jobs`/`import_rows`; response = job id + summary (valid/invalid/duplicates/new
   categories) + first 50 rows + errors.
+- Two readers, chosen by the header row: the app's format (§4.4) and Monefy (§4.4.1). Both produce the same
+  row type, so validation, duplicates, staging and commit exist once. The response has `format`
+  (`budget-cloud | monefy`), kept in `import_jobs.summary` (no migration).
 - `GET /imports/{id}/errors.csv`, `POST /imports/{id}/commit` (`{ skipDuplicates, createMissingCategories }`,
   Idempotency-Key, one DB transaction: categories then rows; all or nothing), `DELETE /imports/{id}`.
   Scheduled purge of expired jobs.
-- UI: upload, preview, options, commit, result — ported from IWA-2's import screen.
-- Test fixtures: copy IWA-2 `test-data/csv/*` (same format) into `test-data/csv/`.
+- UI: upload, preview, options, commit, result — ported from IWA-2's import screen. New: the preview names the
+  detected format; for Monefy it says that accounts are not imported. The upload screen names both formats.
+- Test fixtures: copy IWA-2 `test-data/csv/*` (same format) into `test-data/csv/`. Write the `monefy-*` files by
+  hand with invented data; **never commit a real export** (it holds personal spending and health data).
 **DoD:** fixture-driven integration tests (valid, mixed invalid, `;` + decimal comma, BOM/CRLF, Unicode,
 duplicates by id and by tuple, missing/extra columns, header only, empty, formula strings stored literally,
-long field, 50,001 rows → rejected, 6 MB → 413); a failing commit leaves no rows and no categories; another
-user can't commit or read someone else's job (404); E2E J10, J11; SEC-W11.
+long field, 50,001 rows → rejected, 6 MB → 413; the Monefy fixtures, and a second import of the same Monefy file
+finds only duplicates); a failing commit leaves no rows and no categories; another
+user can't commit or read someone else's job (404); E2E J10, J11, J16; SEC-W11.
 
 #### Step 3.3 — Account export and restore (JSON)
 **Tasks:** `GET /account/export` (streamed JSON, §4.5, `Content-Disposition`), `POST
@@ -1224,6 +1259,9 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-31 — Owner decision: the CSV import also accepts exports of the Monefy app (F5, §4.4.1, Step 3.2, J16).
+  Import only; no accounts and no currency conversion are added to the app. Monefy's `account` is dropped, not kept in
+  the note.
 - 2026-12-31 — ADR 0019: the service worker stores only the build; the offline screen hides the app and keeps forms; a new
   version reloads only the tab that agreed; two build dependencies of Workbox are pinned (provenance, OSV findings).
 - 2026-12-31 — ADR 0018: charts show only the base currency, each with a table of exact amounts; Recharts is loaded
@@ -1267,6 +1305,9 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
+- 🧑 Owner, before Step 3.2: the sample Monefy file has no transfers between accounts, no opening balances and no amounts of
+  1,000 or more. If your full export has them, show how those rows look (invented values are enough). Without a rule,
+  transfers and opening balances could be imported as income and expenses.
 - On a phone, the message "Transaction saved." covers the "Save" button of the next new transaction until it goes away.
   SEC-W01 times out on the `mobile-chrome` project because of it (CI runs only Chromium). Move the message?
 - Step 6.5: CloudFront must answer missing files under `/assets` with a 404, not with `index.html`, and a change of the

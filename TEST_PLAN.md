@@ -212,7 +212,13 @@ correctness; the user-isolation row in the BOLA matrix (§6.1 SEC-A01). Specific
 - Import fixtures (copied from IWA-2 `test-data/csv/`): `valid-basic`, `valid-semicolon-decimal-comma`,
   `valid-bom-crlf`, `valid-unicode`, `mixed-invalid-rows`, `duplicates-by-id`, `duplicates-by-tuple`,
   `missing-columns`, `extra-columns`, `header-only`, `empty`, `formula-injection`, `xss-payloads`,
-  `long-field`; generated at test time: `too-many-rows` (50,001), `too-large` (6 MB).
+  `long-field`; new for Monefy (BUILD_PLAN §4.4.1, invented data only): `monefy-basic`, `monefy-mixed-invalid-rows`;
+  generated at test time: `too-many-rows` (50,001), `too-large` (6 MB).
+- Monefy: sign → kind and an amount without sign; `dd/MM/yyyy` (`02/10/2016` is 2 October, `10/13/2016` is a row
+  error); trailing spaces in categories and notes; Latvian letters; empty note; the first `currency` is used when the
+  two differ; zero amount → row error; one category name used for income and expense → two categories; a leading
+  `'` is kept; blank last line; equal rows in one file are all imported; the second import finds only duplicates; a
+  header that is almost Monefy's → missing-columns error.
 - Property test: export → import of random ledgers reproduces the same rows (except ids).
 - Commit is atomic: inject a failure on the last row (test-only DB trigger in the test schema, or a
   constraint violation crafted in data) → no categories and no rows remain.
@@ -252,6 +258,7 @@ correctness; the user-isolation row in the BOLA matrix (§6.1 SEC-A01). Specific
 | J13 | CSV export of the filtered view matches the visible rows |
 | J14 | Delete account → signed out; signing in again gives a fresh account with default categories |
 | J15 | Offline: network off → offline screen (no stale data); online → works |
+| J16 | Monefy import: the preview names the format and says that accounts are not imported → commit with missing categories created → expenses and incomes in the list with the right dates |
 
 ### 5.2 Accessibility (`@a11y`)
 axe (`wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa`) on every screen in light and dark themes; no serious or
@@ -440,7 +447,7 @@ API version (`/api/v2`) or keep backward compatibility — the contract tests de
 | 2.5 | component tests; dashboard assertions in J2/J3; axe light/dark |
 | 2.6 | E2E J15; SEC-W06, W08, W12; bundle budget; build integrity §7.5 |
 | 3.1 | §4.5 export; E2E J13; SEC-W10 |
-| 3.2 | §4.5 import fixtures + atomicity; E2E J10, J11; SEC-W11, SEC-A15 |
+| 3.2 | §4.5 import fixtures (incl. Monefy) + atomicity; E2E J10, J11, J16; SEC-W11, SEC-A15 |
 | 3.3 | §4.5 export/restore + golden file; E2E J12 |
 | 4.1 | SEC-A09 log redaction; trace span assertion (in-memory span exporter) |
 | 4.2 | graceful shutdown under load (scripted); readiness behaviour test |
