@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { QueryStatus } from '@/components/QueryStatus';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { ExportButton } from '@/features/import-export/ExportButton';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { toIsoDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -183,9 +184,16 @@ export function TransactionsPage() {
       <PageHeader
         title={t('nav.transactions')}
         actions={
-          <Link to="/transactions/new" className={cn(buttonVariants())}>
-            <Plus aria-hidden /> {t('pages.newTransaction')}
-          </Link>
+          <>
+            <ExportButton
+              filter={query.filter}
+              label={t('importExport.exportView')}
+              variant="outline"
+            />
+            <Link to="/transactions/new" className={cn(buttonVariants())}>
+              <Plus aria-hidden /> {t('pages.newTransaction')}
+            </Link>
+          </>
         }
       />
       <FilterBar

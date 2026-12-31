@@ -1,6 +1,6 @@
 package com.astats.budget.account.security;
 
-import com.astats.budget.account.internal.AuditEvent;
+import com.astats.budget.account.AuditEvent;
 import com.astats.budget.account.internal.AuditLog;
 import com.astats.budget.shared.AuthenticatedUser;
 import com.astats.budget.shared.CurrentUser;

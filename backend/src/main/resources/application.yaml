@@ -6,6 +6,11 @@ spring:
   threads:
     virtual:
       enabled: true
+  mvc:
+    async:
+      # The longest an export may take. It holds a database connection meanwhile, also when the client
+      # reads slowly (ADR 0020). Tomcat's default of 30 s would cut off a large one.
+      request-timeout: 2m
   jackson:
     deserialization:
       # AD12: unknown properties are a 400, which also blocks mass assignment of fields a client

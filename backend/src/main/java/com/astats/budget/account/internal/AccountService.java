@@ -1,5 +1,6 @@
 package com.astats.budget.account.internal;
 
+import com.astats.budget.account.AuditEvent;
 import com.astats.budget.shared.CurrentUser;
 import java.util.Map;
 import java.util.Optional;

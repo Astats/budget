@@ -1,5 +1,6 @@
 package com.astats.budget.account.internal;
 
+import com.astats.budget.account.AuditEvent;
 import com.astats.budget.account.UserRegistered;
 import com.astats.budget.shared.CurrencyCode;
 import com.astats.budget.shared.CurrentUser;

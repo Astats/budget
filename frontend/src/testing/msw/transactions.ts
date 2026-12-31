@@ -19,6 +19,8 @@ export class FakeTransactions {
   readonly keys: (string | null)[] = [];
   /** Every search, also those for the page after the one shown. */
   readonly queries: TransactionQuery[] = [];
+  /** The filter of every export. */
+  readonly exports: TransactionQuery['filter'][] = [];
   /** Runs before a search is answered, for example to delay it. */
   beforeSearch: ((query: TransactionQuery) => Promise<unknown>) | undefined;
   /** The latest first. */
@@ -115,6 +117,17 @@ export class FakeTransactions {
         this.queries.push(query);
         await this.beforeSearch?.(query);
         return this.#search(query);
+      }),
+      http.post('*/api/v1/exports/transactions.csv', async ({ request }) => {
+        this.exports.push((await request.json()) as TransactionQuery['filter']);
+        const failure = this.#takeFailure();
+        if (failure) return failure;
+        return new HttpResponse('\uFEFFdate,note\r\n', {
+          headers: {
+            'Content-Type': 'text/csv;charset=UTF-8',
+            'Content-Disposition': 'attachment; filename="budget-transactions-2026-12-31.csv"',
+          },
+        });
       }),
       http.post(URL, async ({ request }) => {
         const draft = (await request.json()) as TransactionDraft;

@@ -1,4 +1,4 @@
-package com.astats.budget.account.internal;
+package com.astats.budget.account;
 
 /** The events of the {@code audit_log} table that the application writes so far. */
 public enum AuditEvent {
@@ -6,5 +6,6 @@ public enum AuditEvent {
     LOGIN_FAILURE,
     LOGOUT,
     SESSION_EXPIRED,
-    ACCOUNT_DELETED
+    ACCOUNT_DELETED,
+    DATA_EXPORTED
 }

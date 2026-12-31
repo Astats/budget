@@ -2,7 +2,7 @@ package com.astats.budget.account.security;
 
 import static java.util.Objects.requireNonNull;
 
-import com.astats.budget.account.internal.AuditEvent;
+import com.astats.budget.account.AuditEvent;
 import com.astats.budget.account.internal.AuditLog;
 import com.astats.budget.account.internal.SignInService;
 import com.astats.budget.account.internal.SignInService.Identity;

@@ -11,17 +11,6 @@ import { SessionGuard } from '@/features/session/SessionGuard';
 import { SignedOutPage } from '@/features/session/SignInScreen';
 import { reloadPage } from '@/lib/navigation';
 
-/** Stands in for the pages of Steps 3.1–3.3. */
-function ComingSoon({ titleKey }: { titleKey: string }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <PageHeader title={t(titleKey)} />
-      <p className="text-muted-foreground">{t('app.comingSoon')}</p>
-    </>
-  );
-}
-
 function NotFound() {
   const { t } = useTranslation();
   return (
@@ -99,7 +88,13 @@ export const routes: RouteObject[] = [
               Component: (await import('@/features/categories/CategoriesPage')).CategoriesPage,
             }),
           },
-          { path: 'import-export', element: <ComingSoon titleKey="nav.importExport" /> },
+          {
+            path: 'import-export',
+            lazy: async () => ({
+              Component: (await import('@/features/import-export/ImportExportPage'))
+                .ImportExportPage,
+            }),
+          },
           {
             path: 'settings',
             lazy: async () => ({

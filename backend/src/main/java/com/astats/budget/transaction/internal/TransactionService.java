@@ -11,6 +11,7 @@ import com.astats.budget.shared.Kind;
 import com.astats.budget.shared.NotFoundException;
 import com.astats.budget.shared.PreconditionFailedException;
 import com.astats.budget.shared.UnprocessableEntityException;
+import com.astats.budget.transaction.TransactionSelection;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -52,19 +53,6 @@ public class TransactionService {
             @Nullable UUID categoryId,
             @Nullable LocalDate date,
             @Nullable String note) {}
-
-    /** What the listed transactions must have in common; null or empty leaves a condition out. */
-    public record Filter(
-            @Nullable Kind kind,
-            List<UUID> categoryIds,
-            @Nullable LocalDate dateFrom,
-            @Nullable LocalDate dateTo,
-            String text) {
-
-        public Filter {
-            categoryIds = List.copyOf(categoryIds);
-        }
-    }
 
     public enum Sort {
         DATE_ASC,
@@ -117,12 +105,11 @@ public class TransactionService {
 
     /** The page is 0-based; one after the last is empty. */
     @Transactional(readOnly = true)
-    public Page list(Filter filter, Sort sort, int page, int size) {
-        requireValidDates(filter.dateFrom(), filter.dateTo());
+    public Page list(TransactionSelection selection, Sort sort, int page, int size) {
         UUID userId = currentUser.requireId();
-        long total = search.count(userId, filter);
+        long total = search.count(userId, selection);
         long offset = (long) page * size;
-        return new Page(offset < total ? search.find(userId, filter, sort, size, offset) : List.of(), total);
+        return new Page(offset < total ? search.find(userId, selection, sort, size, offset) : List.of(), total);
     }
 
     /** With a key, repeating the request returns the first result instead of creating another one. */
@@ -228,18 +215,6 @@ public class TransactionService {
             throw new UnprocessableEntityException("unknown-currency");
         }
         return CurrencyCode.of(code);
-    }
-
-    private static void requireValidDates(@Nullable LocalDate from, @Nullable LocalDate to) {
-        if (from != null) {
-            DateRange.requireInRange(from);
-        }
-        if (to != null) {
-            DateRange.requireInRange(to);
-        }
-        if (from != null && to != null) {
-            DateRange.of(from, to);
-        }
     }
 
     /** Writes the change, which increments the version we return. */

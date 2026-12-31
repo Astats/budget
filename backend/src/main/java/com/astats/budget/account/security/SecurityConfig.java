@@ -6,6 +6,7 @@ import com.astats.budget.shared.web.ProblemWriter;
 import jakarta.servlet.DispatcherType;
 import java.time.Clock;
 import javax.sql.DataSource;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
@@ -29,7 +30,9 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -144,11 +147,23 @@ class SecurityConfig {
      * Spring Session's transactions must not go through the JPA transaction manager: that asks for the
      * current user when a transaction begins (ADR 0008), the current user comes from the session, and
      * the session is what is being loaded, which would recurse for ever. Found by its name.
+     *
+     * <p>The two managers don't know each other. Within a JPA transaction, this one would take the same
+     * connection and commit the other's work. A session is also used when a response begins, so a streamed one
+     * must begin before its transaction (ADR 0020).
      */
     @Bean
     TransactionOperations springSessionTransactionOperations(DataSource dataSource) {
         TransactionTemplate transaction = new TransactionTemplate(new JdbcTransactionManager(dataSource));
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        return transaction;
+        return new TransactionOperations() {
+            @Override
+            public <T extends @Nullable Object> T execute(TransactionCallback<T> action) {
+                if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                    throw new IllegalStateException("a session can't be used within another transaction");
+                }
+                return transaction.execute(action);
+            }
+        };
     }
 }
