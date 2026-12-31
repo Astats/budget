@@ -3,6 +3,7 @@ import { request } from '@playwright/test';
 import { BASE_URL } from '../config.ts';
 import { expect, test } from '../fixtures/test.ts';
 import { alice } from '../fixtures/users.ts';
+import { DashboardPage } from '../pages/DashboardPage.ts';
 
 test('J1 sign in, see the dashboard, sign out @smoke', async ({ page, sessionPage }) => {
   const user = alice();
@@ -46,6 +47,8 @@ test('J7 an ended session leads to the sign-in screen and back @smoke', async ({
   sessionPage,
 }) => {
   await sessionPage.signIn(alice());
+  // Otherwise a report still on its way could be the first to learn that the session is over.
+  await new DashboardPage(page).waitUntilLoaded();
 
   // End the session from outside the browser, which keeps its cookie: what a timeout looks like.
   const cookies = await context.cookies(BASE_URL);

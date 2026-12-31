@@ -768,6 +768,9 @@ last 12 months, and the latest five transactions.
   taken the dashboard's period for one of them.
 - When refreshing fails, TanStack Query keeps the old data and sets `isError`. Checking only for data would have shown
   totals from before a change as if they were current. The review found it, not the tests.
+- A test failed only in CI. Tracing is off there, so Playwright types faster, and that revealed a real bug: React Hook
+  Form focuses the first error again in a timer, and moved the focus away in the middle of typing. Before calling a test
+  flaky, repeat it under CI's settings (`CI=true`, `--repeat-each`) and record what happens.
 
 **Official docs**
 - [React — lazy](https://react.dev/reference/react/lazy)

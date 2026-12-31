@@ -21,7 +21,10 @@ import {
 
 const KINDS = ['expense', 'income'] as const;
 
-/** The form's field for each property of the API that can be refused. */
+/**
+ * The form's field for each property of the API that can be refused, in the order of the page: the
+ * first one with an error gets the focus.
+ */
 const FIELDS: readonly [property: string, field: keyof TransactionFormValues][] = [
   ['kind', 'kind'],
   ['amountMinor', 'amount'],
@@ -63,11 +66,17 @@ export function TransactionForm({
     resolver: zodResolver(schema),
     defaultValues: initialValues,
     mode: 'onTouched',
+    // The library focuses in a timer, also with `setFocus`. By then the user may be typing, and would
+    // lose the focus to another field. `focusFirstError` does it at once.
+    shouldFocusError: false,
   });
   const { errors } = formState;
+  const focusFirstError = (found: typeof errors) => {
+    const first = FIELDS.find(([, field]) => found[field]);
+    if (first) found[first[1]]?.ref?.focus?.();
+  };
   const kind = useWatch({ control, name: 'kind' });
   const currency = useWatch({ control, name: 'currency' });
-  // In the order of the page: the first field with an error gets the focus.
   const kindField = register('kind');
   const amountField = register('amount');
   const currencyField = register('currency', {
@@ -101,7 +110,7 @@ export function TransactionForm({
       onSubmit={(event) => {
         event.preventDefault();
         // A double click is faster than the button that gets disabled.
-        if (!formState.isSubmitting) void handleSubmit(onSubmit)(event);
+        if (!formState.isSubmitting) void handleSubmit(onSubmit, focusFirstError)(event);
       }}
     >
       <fieldset>

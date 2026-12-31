@@ -16,6 +16,12 @@ export class DashboardPage {
     await expect(this.page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   }
 
+  /** Waits for every report. They all start to load together, so none can follow. */
+  async waitUntilLoaded(): Promise<void> {
+    await expect(this.page.getByRole('region', { name: 'Totals' })).toBeVisible();
+    await expect(this.page.getByText('Loading…')).toHaveCount(0);
+  }
+
   /** The amount of a tile, e.g. of "Income · EUR". */
   total(label: string): Locator {
     return this.page.locator('dt', { hasText: label }).locator('+ dd');
