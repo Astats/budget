@@ -63,7 +63,8 @@ class MigrateModeIT {
                         "V2__categories_transactions.sql",
                         "V3__import_idempotency_audit.sql",
                         "V4__spring_session.sql",
-                        "V5__rls.sql");
+                        "V5__rls.sql",
+                        "V6__purge_expired_imports.sql");
         assertThat(flyway.info().pending()).isEmpty();
     }
 

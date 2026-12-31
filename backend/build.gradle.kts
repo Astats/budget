@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.flyway.database.postgresql)
     implementation(libs.spring.modulith.starter.core)
     implementation(libs.bucket4j.core)
+    implementation(libs.commons.csv)
     implementation(libs.jspecify)
     runtimeOnly(libs.postgresql)
     runtimeOnly(libs.micrometer.registry.prometheus)

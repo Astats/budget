@@ -1,15 +1,9 @@
 import { useIsMutating, useMutation } from '@tanstack/react-query';
 
-import { saveFile } from '@/lib/download';
+import { fileName, saveFile } from '@/lib/download';
 
 import { api } from './client';
 import type { TransactionQuery } from './transactions';
-
-/** The name the server gave the file. It never contains anything a user typed. */
-function fileName(response: Response): string {
-  const name = /filename="([\w.-]+)"/.exec(response.headers.get('Content-Disposition') ?? '');
-  return name?.[1] ?? 'budget-transactions.csv';
-}
 
 const EXPORT_KEY = ['export-transactions'];
 
@@ -34,7 +28,7 @@ export function useExportTransactions(callbacks: {
         parseAs: 'blob',
       });
       if (!data) throw new Error('POST /exports/transactions.csv returned no body');
-      saveFile(fileName(response), data);
+      saveFile(fileName(response, 'budget-transactions.csv'), data);
     },
   });
   return { exportTransactions: mutate, isExporting };

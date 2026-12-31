@@ -1225,7 +1225,10 @@ repo and CI.
   SEC-W10 new) against an isolated Compose stack. By hand, through Caddy: a failure halfway reaches the browser as an
   error, and slow clients lose the connection after 2 minutes at the latest. Spring Session could commit the
   transaction of others; that is an error now. ADR 0020.
-- [ ] 3.2 CSV import
+- [x] 3.2 CSV import — 2026-12-31 — Commons CSV 1.14.1. 248 unit, 486 integration, 377 frontend and
+  52 E2E tests (J10, J11, J16, SEC-W11 new) against an isolated Compose stack. 10,000 rows are checked, imported and checked
+  again as duplicates in less than 10 s (N8). E2E ran in Chromium only (import also on the phone project): Firefox and
+  WebKit are not installed here. ADR 0021.
 - [ ] 3.3 Account export and restore (JSON)
 - [ ] 🏁 M2 tagged `v0.2.0`
 
@@ -1265,6 +1268,9 @@ repo and CI.
 - 2026-12-31 — Owner decision: the CSV import also accepts exports of the Monefy app (F5, §4.4.1, Step 3.2, J16).
   Import only; no accounts and no currency conversion are added to the app. Monefy's `account` is dropped, not kept in
   the note.
+- 2026-12-31 — ADR 0021: CSV imports are staged in PostgreSQL for 30 minutes and committed in one transaction, which looks for
+  duplicates again; a policy for transactions without a user lets a job delete expired imports; CSRF tokens only from the
+  header.
 - 2026-12-31 — ADR 0020: the CSV export is streamed with a cursor and breaks the connection if it fails halfway; the
   session can't be used within another transaction; `DATA_EXPORTED` is recorded before the first byte.
 - 2026-12-31 — ADR 0019: the service worker stores only the build; the offline screen hides the app and keeps forms; a new
@@ -1310,30 +1316,30 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
-- 🧑 Owner, before Step 3.2: the sample Monefy file has no transfers between accounts, no opening balances and no amounts of
+- 🧑 Owner: the Keycloak container of the local stack on this computer is from 2026-12-18 and doesn't know `/signed-out`, so
+  signing out ends with "Invalid redirect uri". Recreate it (its users are imported again).
+- 🧑 Owner: a file with ids that you don't have (exported from another account or IWA-2) can be imported twice, because
+  imported rows get new ids and §4.4 compares rows with an id only by id. Recommendation: if the id is unknown, compare the
+  values too.
+- 🧑 Owner: the sample Monefy file has no transfers between accounts, no opening balances and no amounts of
   1,000 or more. If your full export has them, show how those rows look (invented values are enough). Without a rule,
-  transfers and opening balances could be imported as income and expenses.
+  transfers and opening balances are imported as income and expenses. Amounts like `1,000.00` are errors of the row.
 - On a phone, the message "Transaction saved." covers the "Save" button of the next new transaction until it goes away.
   SEC-W01 times out on the `mobile-chrome` project because of it (CI runs only Chromium). Move the message?
 - Step 4.2: each running export holds a database connection until the client has received it (at most 2 minutes). Limit the
   exports that run at the same time when sizing the pool (ADR 0020)?
 - Step 6.5: check that a CSV export that breaks off halfway also fails in the browser behind CloudFront and the load
   balancer (ADR 0020).
-- Step 3.2: check the 500-character limit of notes after removing the escape character, or long exported notes can't be
-  imported.
 - Step 6.5: CloudFront must answer missing files under `/assets` with a 404, not with `index.html`, and a change of the
   security headers needs a new build of the SPA to reach browsers with the service worker (ADR 0019).
 - Steps 6.4, 6.5: the logs of the load balancer and CloudFront must leave out query strings on sign-in paths, as Caddy's
   does (ADR 0017).
-- Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.
+- Step 3.3: exempt the restore from the 64 KB body limit.
 - Phase 2: list items carry no version, so the SPA needs a `GET` before each change. If that hurts, add
   `version` to the list schemas.
 - 🧑 Owner: drop the trigram index on `note`? Under RLS the app can't use it (ADR 0008). Search takes 5 ms for
   10,000 rows and 38 ms for 50,000 without it. The index makes inserting notes about 12 times slower and is twice
   as large as the notes. Recommendation: drop it in a migration, and change §4.1 and §4.2 (ADR 0012).
-- Step 3.2: expired import jobs can't be purged across users by `budget_app` (RLS). Purge per user, as for
-  idempotency keys (ADR 0011), or use a `SECURITY DEFINER` function or a purge role.
-- Step 3.2: `IdempotencyKeys` is internal to `transaction`; the import commit needs it too.
 - With Spring Boot ≥ 4.2.1, remove the Tomcat constraint from `build.gradle.kts`.
 - After 2026-12-24: raise `minimumReleaseAge` in `pnpm-workspace.yaml` to `10080` (7 days) and remove
   the `--exclude-rule ...pnpm-minimum-release-age` from the Semgrep job in `ci.yml` (ADR 0006).

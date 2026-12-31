@@ -42,6 +42,10 @@ tags:
       exist.
   - name: exports
     description: The user's data as files.
+  - name: imports
+    description: >-
+      Adding transactions from a CSV file in two steps: the upload is checked and kept for 30 minutes, then
+      committed or discarded. Another user's import looks like one that doesn't exist.
   - name: reports
     description: >-
       Sums of the user's transactions, without deleted ones. Currencies are never added together.
@@ -984,6 +988,200 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /api/v1/imports:
+    post:
+      tags: [imports]
+      operationId: createImport
+      summary: Check a CSV file and keep it for a commit
+      description: >-
+        Reads every row, but adds no transactions. The first row decides the format: that of the export, whose
+        columns may be in any order (`note` and `id` can be missing), or that of the Monefy app. UTF-8, with `,`
+        or `;` between the cells, at most 5 MB and 50,000 rows. The declared media type and the file name
+        don't matter.
+      security:
+        - session: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportUpload'
+      responses:
+        '201':
+          description: What the file contains, and what is wrong with it.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJob'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: '`payload-too-large`: the file is larger than 5 MB.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: '`unsupported-media-type`: the body is not `multipart/form-data`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: >-
+            The file as a whole can't be read. `csv-not-text`: not UTF-8 text. `csv-malformed`: quotes in the wrong
+            places, or a row with more than 1,000 cells. `csv-empty`: nothing in it. `csv-missing-columns`: the first row is that of neither format.
+            `csv-no-rows`: only a first row. `csv-too-many-rows`: more than 50,000.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/imports/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      tags: [imports]
+      operationId: getImport
+      summary: Get an import
+      description: As when it was uploaded. After the commit there are no `rows` any more.
+      responses:
+        '200':
+          description: The import.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJob'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags: [imports]
+      operationId: deleteImport
+      summary: Discard an import
+      description: Deletes the uploaded rows. Transactions that were already committed stay.
+      security:
+        - session: []
+          csrf: []
+      responses:
+        '204':
+          description: Discarded.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/imports/{importId}/errors.csv:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      tags: [imports]
+      operationId: exportImportErrors
+      summary: Get all row errors as CSV
+      description: >-
+        One line per error with the columns `row,column,error`; the values are those of `ImportError`. Otherwise
+        like the export of transactions. Still there after the commit.
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition:
+              $ref: '#/components/headers/ContentDisposition'
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /api/v1/imports/{importId}/commit:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      tags: [imports]
+      operationId: commitImport
+      summary: Add the rows of an import as transactions
+      description: >-
+        All or nothing. Rows with errors are left out. Duplicates are looked for again, so the numbers can differ
+        from those of the upload if transactions were added since. With an `Idempotency-Key`, a retry gets the
+        first result again.
+      security:
+        - session: []
+          csrf: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportCommit'
+      responses:
+        '200':
+          description: What was added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ImportNotFound'
+        '409':
+          description: >-
+            `import-already-committed`: by another request. `idempotency-in-progress`: the first request with
+            this key is still running; try again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: >-
+            `too-many-categories`: the user would have more than 200. `too-many-transactions`: the user would have
+            more than 1,000,000. `idempotency-key-reused`: the key belongs to a request with other content.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
 components:
   securitySchemes:
     session:
@@ -1010,6 +1208,13 @@ components:
         format: uuid
     TransactionId:
       name: transactionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ImportId:
+      name: importId
       in: path
       required: true
       schema:
@@ -1093,6 +1298,15 @@ components:
             $ref: '#/components/schemas/Problem'
     NotFound:
       description: '`not-found`: it doesn''t exist, is deleted, or belongs to another user.'
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ImportNotFound:
+      description: '`not-found`: it doesn''t exist, is older than 30 minutes, or belongs to another user.'
       headers:
         X-Request-Id:
           $ref: '#/components/headers/XRequestId'
@@ -1665,3 +1879,193 @@ components:
         Sum in minor units as a decimal string: sums can exceed 2^53, which a JSON number can't hold
         exactly in JavaScript.
       examples: ['-123456']
+
+    ImportUpload:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+
+    ImportJob:
+      type: object
+      additionalProperties: false
+      required: [id, status, format, fileName, expiresAt, summary, newCategories, rows, errors]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [previewed, committed]
+        format:
+          type: string
+          description: Found out from the first row. `monefy` has accounts, which are not imported.
+          enum: [budget-cloud, monefy]
+        fileName:
+          type: string
+          description: As the browser sent it, shortened. Plain text.
+          minLength: 1
+          maxLength: 100
+        expiresAt:
+          type: string
+          format: date-time
+          description: From then on, the import doesn't exist any more.
+        summary:
+          $ref: '#/components/schemas/ImportSummary'
+        newCategories:
+          type: array
+          description: Categories of the rows without errors that the user doesn't have. The first 200.
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/ImportCategory'
+        rows:
+          type: array
+          description: The first 50 rows without errors.
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/ImportRow'
+        errors:
+          type: array
+          description: The first 100 errors.
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ImportError'
+
+    ImportSummary:
+      type: object
+      description: Each row of the file is counted in one of `valid`, `duplicates` and `invalid`.
+      additionalProperties: false
+      required: [valid, duplicates, invalid, errors, validWithoutCategory, duplicatesWithoutCategory]
+      properties:
+        valid:
+          type: integer
+          format: int32
+          minimum: 0
+        duplicates:
+          type: integer
+          format: int32
+          minimum: 0
+          description: >-
+            Rows whose `id` is that of a transaction of the user, or, without an `id`, with the same date, kind,
+            amount, currency and note as one. Equal rows in the file are not duplicates of each other.
+        invalid:
+          type: integer
+          format: int32
+          minimum: 0
+        errors:
+          type: integer
+          format: int32
+          minimum: 0
+          description: A row can have several.
+        validWithoutCategory:
+          type: integer
+          format: int32
+          minimum: 0
+          description: How many of `valid` have a category that the user doesn't have.
+        duplicatesWithoutCategory:
+          type: integer
+          format: int32
+          minimum: 0
+          description: How many of `duplicates` have a category that the user doesn't have.
+
+    ImportCategory:
+      type: object
+      additionalProperties: false
+      required: [kind, name, onlyDuplicates]
+      properties:
+        kind:
+          $ref: '#/components/schemas/Kind'
+        name:
+          $ref: '#/components/schemas/CategoryName'
+        onlyDuplicates:
+          type: boolean
+          description: Without duplicates, this category isn't needed.
+
+    ImportRow:
+      type: object
+      additionalProperties: false
+      required: [row, kind, amountMinor, currency, category, date, note, duplicate, newCategory]
+      properties:
+        row:
+          $ref: '#/components/schemas/ImportRowNumber'
+        kind:
+          $ref: '#/components/schemas/Kind'
+        amountMinor:
+          $ref: '#/components/schemas/AmountMinor'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        category:
+          $ref: '#/components/schemas/CategoryName'
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        note:
+          $ref: '#/components/schemas/Note'
+        duplicate:
+          type: boolean
+        newCategory:
+          type: boolean
+          description: The user doesn't have the category.
+
+    ImportError:
+      type: object
+      additionalProperties: false
+      required: [row, column, code]
+      properties:
+        row:
+          $ref: '#/components/schemas/ImportRowNumber'
+        column:
+          type: string
+          description: Also for Monefy the name in our format. `row` if it isn't about one cell.
+          enum: [date, kind, amount, currency, category, note, id, row]
+        code:
+          type: string
+          enum:
+            - required
+            - invalid
+            - too-long
+            - negative
+            - zero
+            - too-many-decimals
+            - too-large
+            - too-many-cells
+
+    ImportRowNumber:
+      type: integer
+      format: int32
+      minimum: 2
+      description: As a spreadsheet counts; the first row has the names of the columns.
+
+    ImportCommit:
+      type: object
+      additionalProperties: false
+      required: [skipDuplicates, createMissingCategories]
+      properties:
+        skipDuplicates:
+          type: boolean
+        createMissingCategories:
+          type: boolean
+          description: Otherwise rows with a category that the user doesn't have are left out.
+
+    ImportResult:
+      type: object
+      additionalProperties: false
+      required: [imported, skippedDuplicates, skippedWithoutCategory, createdCategories]
+      properties:
+        imported:
+          type: integer
+          format: int32
+          minimum: 0
+        skippedDuplicates:
+          type: integer
+          format: int32
+          minimum: 0
+        skippedWithoutCategory:
+          type: integer
+          format: int32
+          minimum: 0
+        createdCategories:
+          type: integer
+          format: int32
+          minimum: 0

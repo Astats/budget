@@ -14,6 +14,7 @@ findsecbugs = "1.14.0"
 jacoco = "0.8.16"
 jqwik = "1.10.2"
 bucket4j = "8.23.0"
+commons-csv = "1.14.1"
 testcontainers-keycloak = "4.4.1"
 # The version testcontainers-keycloak declares.
 keycloak-admin-client = "26.0.13"
@@ -46,6 +47,7 @@ postgresql = { module = "org.postgresql:postgresql" }
 micrometer-registry-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 spring-modulith-starter-core = { module = "org.springframework.modulith:spring-modulith-starter-core" }
 bucket4j-core = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "bucket4j" }
+commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 
 # Tests

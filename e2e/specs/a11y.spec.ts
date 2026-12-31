@@ -2,6 +2,7 @@ import { expectAccessible } from '../fixtures/axe.ts';
 import { createTransactions } from '../fixtures/api.ts';
 import { expect, test } from '../fixtures/test.ts';
 import { DashboardPage } from '../pages/DashboardPage.ts';
+import { fixture, ImportPage } from '../pages/ImportPage.ts';
 import { TransactionsPage } from '../pages/TransactionsPage.ts';
 
 const SIZES = { desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 812 } };
@@ -61,6 +62,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await expectAccessible(page, `message with "Undo", ${size}`);
         await transactions.button('Undo').click();
         await expect(transactions.rows).toHaveCount(2);
+      }
+    });
+
+    test('the preview of an import has no axe violations @a11y', async ({
+      page,
+      sessionPage,
+      throwawayUser,
+    }) => {
+      const imports = new ImportPage(page);
+      await sessionPage.signIn(throwawayUser);
+      for (const [size, viewport] of Object.entries(SIZES)) {
+        await page.setViewportSize(viewport);
+        await imports.open();
+        await imports.upload(fixture('missing-columns'));
+        await expect(page.getByText(/^The first row must have the columns/)).toBeVisible();
+        await expectAccessible(page, `refused file, ${size}`);
+        await imports.openPreview('monefy-mixed-invalid-rows');
+        await expectAccessible(page, `import with errors, ${size}`);
+        await imports.openPreview('xss-payloads'); // has new categories with long names
+        await expectAccessible(page, `import with new categories, ${size}`);
+        // WCAG 1.4.10: nothing is wider than the screen; the table scrolls by itself.
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
       }
     });
 

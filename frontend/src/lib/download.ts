@@ -12,3 +12,9 @@ export function saveFile(name: string, content: Blob): void {
     URL.revokeObjectURL(url);
   }, READ_WITHIN_MS);
 }
+
+/** The name the server gave a file. It never contains anything a user typed. */
+export function fileName(response: Response, fallback: string): string {
+  const name = /filename="([\w.-]+)"/.exec(response.headers.get('Content-Disposition') ?? '');
+  return name?.[1] ?? fallback;
+}

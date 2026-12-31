@@ -863,3 +863,41 @@ safely. The server needs the same memory for 50,000 rows as for 500.
 **Explore further**
 - The pool has 10 database connections. What happens to everybody else when ten people download a large export over a slow
   network? Which of these would help most: a limit on exports at the same time, a second pool, or a temporary file?
+
+## Step 3.2 — CSV import (2026-12-31)
+
+**What was built:** a CSV file, our own or one of the Monefy app, is uploaded, checked and shown. Only then does the user
+import it, completely or not at all.
+
+**Concepts used**
+- Staging table: data waits in tables of its own until it is accepted (`import_jobs`, `import_rows`). Any instance of the
+  app can finish what another one began.
+- Multipart upload: a request body with several parts, each with its own headers. Spring reads it only when a controller
+  asks for it (`resolve-lazily`).
+- Strict decoder: Java normally replaces bytes that aren't UTF-8 with `�`. `newDecoder()` reports them instead
+  (`CsvFileReader`).
+- Set-based SQL: 1,000 rows travel as one JSON parameter, and PostgreSQL makes a table of it (`BulkTransactions`).
+- Row lock: `SELECT … FOR UPDATE` makes a second commit wait for the first (`ImportStore.lockJobs`).
+- Several RLS policies on one table are joined with OR. The purge has its own (`V6__purge_expired_imports.sql`).
+- `@Scheduled`: runs a method regularly, in every instance (`ImportPurge`).
+
+**Decisions and trade-offs:** [ADR 0021](adr/0021-staged-csv-import.md).
+
+**Gotchas hit**
+- Spring Security's CSRF check for SPAs also reads form fields. For an upload that means: the whole file is read before
+  the sign-in is checked.
+- Which spelling does a new category get if a file has "Ēdiens" and "ēdiens"? First it was random, because of a `HashMap`. A
+  test found it. Now it is the first one in the file, as in the preview.
+- Our JSON mapper refuses `null`, which is right for requests. The staged rows use the same mapper, and there an id may be
+  missing.
+- Vitest can't send files of the newest jsdom. The tests send forms of Node instead (`enableUploads`).
+
+**Official docs**
+- [Spring — Multipart](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-servlet/multipart.html)
+- [PostgreSQL — Row security policies](https://www.postgresql.org/docs/18/ddl-rowsecurity.html)
+- [PostgreSQL — Explicit locking](https://www.postgresql.org/docs/18/explicit-locking.html)
+- [Spring — Scheduling](https://docs.spring.io/spring-framework/reference/integration/scheduling.html)
+
+**Explore further**
+- With three instances, the purge runs three times every 5 minutes. When would that be a problem, and what would you use
+  then: a lock in the database (ShedLock), a Kubernetes `CronJob`, or an EventBridge schedule?

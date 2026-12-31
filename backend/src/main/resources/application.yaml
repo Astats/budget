@@ -11,6 +11,16 @@ spring:
       # The longest an export may take. It holds a database connection meanwhile, also when the client
       # reads slowly (ADR 0020). Tomcat's default of 30 s would cut off a large one.
       request-timeout: 2m
+  servlet:
+    multipart:
+      # Uploads (BUILD_PLAN §4.4). Everything else is limited to 64 KB (RequestBodyLimitFilter).
+      max-file-size: 5MB
+      # The file, and 64 KB for what is around it.
+      max-request-size: 5184KB
+      # Never a temporary file: financial data doesn't belong on the disk of a container.
+      file-size-threshold: 5MB
+      # Only an operation that takes a file reads one.
+      resolve-lazily: true
   jackson:
     deserialization:
       # AD12: unknown properties are a 400, which also blocks mass assignment of fields a client
@@ -44,6 +54,10 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  tomcat:
+    # How much of a refused upload is still read. With less, Tomcat would close the connection while the browser is
+    # sending, and the browser would report a network error instead of our 413.
+    max-swallow-size: 10MB
   servlet:
     session:
       cookie:

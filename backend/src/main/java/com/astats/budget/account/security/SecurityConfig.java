@@ -90,7 +90,9 @@ class SecurityConfig {
                         .withObjectPostProcessor(whenSignInCannotStart(signIn)))
                 // Signing out is POST /api/v1/auth/logout (AuthController).
                 .logout(LogoutConfigurer::disable)
-                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfCookie()))
+                .csrf(csrf -> csrf.spa()
+                        .csrfTokenRepository(csrfCookie())
+                        .csrfTokenRequestHandler(new HeaderCsrfTokenRequestHandler()))
                 // API calls are never replayed after sign-in, and saving them would create sessions.
                 .requestCache(RequestCacheConfigurer::disable)
                 .exceptionHandling(exceptions -> exceptions

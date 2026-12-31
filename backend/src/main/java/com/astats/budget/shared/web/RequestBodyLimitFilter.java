@@ -15,17 +15,25 @@ import org.springframework.web.server.ContentTooLargeException;
 
 /**
  * Refuses request bodies over 64 KB (BUILD_PLAN §4.3); Tomcat only limits form posts. Runs after Spring
- * Security, so an anonymous request gets its 401 first. Uploads (Steps 3.2, 3.3) need their own limit.
+ * Security, so an anonymous request gets its 401 first.
  */
 @Component // no @Order: last, after Spring Security
 class RequestBodyLimitFilter extends OncePerRequestFilter {
 
     static final int MAX_BYTES = 64 * 1024;
 
+    /** Takes only a file, whose size {@code spring.servlet.multipart} limits. */
+    private static final String UPLOAD_PATH = "/api/v1/imports";
+
     private final ProblemWriter problems;
 
     RequestBodyLimitFilter(ProblemWriter problems) {
         this.problems = problems;
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return UPLOAD_PATH.equals(request.getRequestURI());
     }
 
     @Override

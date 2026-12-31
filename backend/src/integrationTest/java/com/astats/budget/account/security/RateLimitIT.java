@@ -66,16 +66,17 @@ class RateLimitIT {
         alice.get("/api/v1/settings").exchange().expectStatus().isOk();
     }
 
-    /** The endpoints arrive in Steps 3.2 and 3.3; until then the requests that pass are 404. */
+    /** The restore arrives in Step 3.3; until then it is 404. An import without a file is 415. */
     @Test
     @DisplayName("upload 11 within an hour is 429, while other requests still pass")
     void transferLimit() {
         Browser alice = sessions.signInNewUser();
         for (int i = 0; i < 10; i++) {
-            alice.request(HttpMethod.POST, i % 2 == 0 ? "/api/v1/imports" : "/api/v1/account/restore")
+            boolean isImport = i % 2 == 0;
+            alice.request(HttpMethod.POST, isImport ? "/api/v1/imports" : "/api/v1/account/restore")
                     .exchange()
                     .expectStatus()
-                    .isNotFound();
+                    .isEqualTo(isImport ? 415 : 404);
         }
 
         alice.request(HttpMethod.POST, "/api/v1/imports")
