@@ -8,6 +8,14 @@
     "backHome": "Back to the dashboard",
     "comingSoon": "This page is not ready yet."
   },
+  "offline": {
+    "title": "You are offline",
+    "text": "Budget needs a connection to the internet. It continues where you were as soon as you are online again."
+  },
+  "update": {
+    "available": "A new version of Budget is available. Save your changes before you reload.",
+    "later": "Later"
+  },
   "nav": {
     "main": "Main",
     "dashboard": "Dashboard",

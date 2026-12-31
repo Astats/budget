@@ -62,7 +62,7 @@ Expect an acknowledgement within 7 days. This is a personal learning project wit
 | T11 | T | CSV formula injection when exported files are opened in spreadsheets | Prefix escaping (bijective) on export | SEC-W10 |
 | T12 | T/D | Malicious import/restore files | Streaming parse with limits, full validation before write, single transaction, content sniffing | SEC-W11, SEC-A15, §4.5 |
 | T13 | R | User denies actions / admin can't investigate | Audit log for sign-in, failed sign-in, logout, session expiry (absolute) and account deletion, later bulk data events (no sensitive payloads); CloudTrail for infrastructure | §4.4, SEC-C12 |
-| T14 | E | Compromised CI or dependency (supply chain) | Pinned versions + lockfiles + Gradle dependency verification; Renovate with review; actions pinned by SHA; OSV/Trivy/CodeQL/Semgrep; images built only in CI; immutable ECR tags; deploy by digest; SBOMs | SEC-C10, CI gates |
+| T14 | E | Compromised CI or dependency (supply chain) | Pinned versions + lockfiles; pnpm refuses versions with less proof of origin than before (`trustPolicy`) + Gradle dependency verification; Renovate with review; actions pinned by SHA; OSV/Trivy/CodeQL/Semgrep; images built only in CI; immutable ECR tags; deploy by digest; SBOMs | SEC-C10, CI gates |
 | T15 | E | Leaked AWS credentials | No long-lived keys anywhere; OIDC-federated CI roles limited by branch/environment; SSO + MFA; least-privilege task roles / Pod Identity | SEC-C04, C05, K03 |
 | T16 | I | Public exposure of infrastructure (DB, ALB, buckets) | Private subnets, internal ALB behind CloudFront VPC origin, S3 public access block + OAC, security groups referencing security groups | SEC-C01, C02, C03 |
 | T17 | I | Terraform state disclosure | Encrypted, versioned, TLS-only bucket; access limited to plan/deploy roles and admin | §6.4 BUILD_PLAN |
@@ -126,6 +126,10 @@ Cross-Origin-Resource-Policy: same-origin
 
 API responses additionally carry `Cache-Control: no-store`.
 
+The service worker stores the files of the build, never an answer of the API, and leaves the paths of the backend to the
+network. It stores `index.html` together with these headers. A header change reaches browsers that have the worker only
+with a new build (ADR 0019).
+
 ## AWS security controls *(planned — Phases 5–6)*
 
 - Identity: IAM Identity Center with MFA for humans; root user MFA-only and unused; GitHub OIDC roles for
@@ -155,4 +159,4 @@ Secrets never appear in code, images, Terraform variable files, logs, traces or 
 
 The E2E suite runs against the same images and configuration as production, with Keycloak as IdP. No test
 endpoints exist in the API; any E2E-only frontend hook is compiled only in `--mode e2e` and its absence from
-the production bundle is verified in CI (TEST_PLAN §7.5).
+the production bundle is verified in CI (TEST_PLAN §7.5: `frontend/tooling/check-dist.ts`; the images: `pnpm stack:smoke`).

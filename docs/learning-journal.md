@@ -781,3 +781,47 @@ last 12 months, and the latest five transactions.
 **Explore further**
 - Open the browser's network panel and reload the dashboard. When does `DashboardCharts-….js` start loading, and what
   would change if the router loaded the whole dashboard lazily instead?
+
+## Step 2.6 — PWA shell and production build (2026-12-31)
+
+**What was built:** the app can be installed and starts without a network, where it shows an offline screen. New
+versions ask before they replace the running one, and the size of the first download has a limit.
+
+**Concepts used**
+- Service worker: a script between the page and the network, which outlives the page. On its first visit the browser
+  stores the files of the build (precaching), and later answers from there (`frontend/vite.config.ts`).
+- App shell: only the program is stored, not what the API answers. A stored balance could be old, or be seen by the next
+  person at the computer.
+- Navigation fallback: `/categories` isn't a file, so the worker answers with `index.html`. `/login/...` must not get
+  that answer, or nobody could sign in. Hence the exclusion list.
+- Waiting worker: a new version is installed, then waits while a tab still uses the old one. "Reload" sends it
+  `SKIP_WAITING` (`PwaUpdater.tsx`).
+- Route-level code splitting: `lazy` on a route loads the page's code when somebody goes there (`router.tsx`). The first
+  download fell from 216 to 171 KB.
+- Web app manifest: name, icons and colors for the installed app.
+
+**Decisions and trade-offs:** [ADR 0019](adr/0019-service-worker-and-offline-screen.md).
+
+**Gotchas hit**
+- TanStack Query believes it is online until it hears otherwise. An app that started offline would never have continued
+  by itself.
+- At the second Escape, Chrome closes a dialog whether the page agrees or not. Ours opens again, but by then the browser
+  had forgotten which field had the focus.
+- A "Reload" button that waits for the new worker to control the page never reloads a page that has no worker, as after
+  Ctrl+Shift+R. The review found it. Now the button watches the waiting worker itself.
+- One tab that updates makes the new worker take over in all tabs. The usual recipe reloads them all, including the one with
+  a half-filled form.
+- pnpm stopped the installation, because a package was published with less proof of origin than the version before.
+- The test against framing first passed the wrong way: Chrome blocked the frame, but not because of our header. A test
+  that something is refused should also check why.
+- Chrome fetches the script of a service worker with full certificate checks, even if the page was let through.
+
+**Official docs**
+- [MDN — Service Worker API](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API)
+- [web.dev — The service worker lifecycle](https://web.dev/articles/service-worker-lifecycle)
+- [React Router — Route lazy](https://reactrouter.com/start/data/route-object#lazy)
+- [npm — Provenance](https://docs.npmjs.com/generating-provenance-statements)
+
+**Explore further**
+- Open the developer tools at Application → Service workers and Cache storage. Change a text, run `pnpm stack:up` and
+  reload. Which files does the new worker fetch, and why not all of them?

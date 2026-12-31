@@ -7,6 +7,12 @@ import { createQueryClient } from '@/api/query-client';
 import { session } from '@/api/session';
 import { App } from '@/app/App';
 import { routes } from '@/app/router';
+// The router loads these when they are needed. Loaded here already, because the first time takes Vitest
+// longer than `findBy…` waits.
+import '@/features/categories/CategoriesPage';
+import '@/features/settings/SettingsPage';
+import '@/features/transactions/TransactionEditorPages';
+import '@/features/transactions/TransactionsPage';
 
 /** Renders the whole app, with its real routes and guard, as after a page load at `route`. */
 export function renderApp(route = '/', { fakeTimers = false } = {}) {

@@ -63,19 +63,29 @@ export async function watch(context: BrowserContext): Promise<() => Promise<stri
   };
 }
 
+/** The files of the build (frontend/tooling/check-dist.ts), which the service worker may store. */
+const STATIC_FILE = /^\/(?:assets\/[\w.-]+|[\w-]+\.(?:html|svg|png|webmanifest))$/;
+
 /** SEC-W03: user data and tokens never reach browser storage. */
 async function storageProblems(page: ReturnType<BrowserContext['pages']>[number]) {
   const found = await page.evaluate(async () => ({
     local: Object.keys(localStorage),
     session: Object.keys(sessionStorage),
     databases: (await indexedDB.databases()).map(({ name }) => name ?? ''),
-    caches: await caches.keys(),
+    cached: (
+      await Promise.all((await caches.keys()).map(async (name) => (await caches.open(name)).keys()))
+    )
+      .flat()
+      .map(({ url }) => url),
   }));
   return [
     ...found.local.filter((key) => !ALLOWED_LOCAL_STORAGE.includes(key)),
     ...found.session,
     ...found.databases,
-    ...found.caches,
+    ...found.cached.filter((url) => {
+      const { origin, pathname } = new URL(url);
+      return origin !== APP_ORIGIN || !STATIC_FILE.test(pathname);
+    }),
   ].map((name) => `Unexpected browser storage: ${name}`);
 }
 

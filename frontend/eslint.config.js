@@ -230,7 +230,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ['*.config.ts'],
+    files: ['*.config.ts', '.size-limit.ts'],
     languageOptions: { globals: { ...globals.node } },
+    rules: { 'security/detect-non-literal-fs-filename': 'off' },
   },
 );

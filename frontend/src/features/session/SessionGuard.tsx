@@ -5,6 +5,7 @@ import { useMe } from '@/api/account';
 import { errorMessage } from '@/api/error-messages';
 import { useSessionState } from '@/api/session';
 import { FullScreen } from '@/components/layout/FullScreen';
+import { StatusScreen } from '@/components/layout/StatusScreen';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 
@@ -18,7 +19,7 @@ export function SessionGuard({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const state = useSessionState();
   if (state.status === 'signed-out') return <SignInScreen reason={state.reason} />;
-  if (state.status === 'leaving') return <Status text={t('session.signingOut')} />;
+  if (state.status === 'leaving') return <StatusScreen text={t('session.signingOut')} />;
   return <WhenSignedIn>{children}</WhenSignedIn>;
 }
 
@@ -26,7 +27,7 @@ function WhenSignedIn({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const me = useMe();
   if (me.data) return children;
-  if (!me.isError) return <Status text={t('app.loading')} />;
+  if (!me.isError) return <StatusScreen text={t('app.loading')} />;
   return (
     <FullScreen>
       <Alert variant="destructive">
@@ -35,16 +36,6 @@ function WhenSignedIn({ children }: { children: ReactNode }) {
       <Button type="button" className="mt-4" onClick={() => void me.refetch()}>
         {t('common.tryAgain')}
       </Button>
-    </FullScreen>
-  );
-}
-
-function Status({ text }: { text: string }) {
-  return (
-    <FullScreen>
-      <p role="status" className="text-center">
-        {text}
-      </p>
     </FullScreen>
   );
 }

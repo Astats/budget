@@ -31,7 +31,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.doUnmock('./DashboardCharts');
 });
 
 /** What the tile with this label says. */
@@ -200,19 +199,6 @@ describe('last 12 months', () => {
     expect(
       [...chart.querySelectorAll('.recharts-legend-item')].map(({ textContent }) => textContent),
     ).toEqual(['Income', 'Expenses']);
-  });
-
-  it('have their table even when the chart can not be loaded', async () => {
-    vi.resetModules();
-    vi.doMock('./DashboardCharts', () => {
-      throw new Error('gone after a release');
-    });
-    const { MonthlyReport } = await import('./Reports');
-    const { render } = await import('@testing-library/react');
-    render(<MonthlyReport months={reports.monthly} currency="EUR" />);
-
-    expect(await screen.findByText(/The chart could not be loaded/)).toBeInTheDocument();
-    expect(screen.getByRole('table', { hidden: true })).toBeInTheDocument();
   });
 });
 

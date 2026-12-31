@@ -89,6 +89,24 @@ check(
   String(deepLink.status),
 );
 
+// With index.html as the answer, browsers would keep a page under the name of a script for a year.
+const missing = await get('/assets/not-in-this-version.js');
+check(
+  'missing asset → 404 that nobody stores',
+  missing.status === 404 && missing.headers['cache-control'] === 'no-store',
+  `${missing.status} ${missing.headers['cache-control']}`,
+);
+checkSecurityHeaders('404 response', missing.headers);
+
+const worker = await get('/sw.js');
+check(
+  'service worker is a script that is always checked for changes',
+  worker.status === 200 &&
+    /^text\/javascript/.test(worker.headers['content-type'] ?? '') &&
+    worker.headers['cache-control'] === 'no-cache',
+  `${worker.status} ${worker.headers['content-type']} ${worker.headers['cache-control']}`,
+);
+
 const post = await get('/api/v1/info', 'POST');
 check('POST without CSRF token → 403', post.status === 403, String(post.status));
 

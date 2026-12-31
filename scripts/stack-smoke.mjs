@@ -3,6 +3,7 @@
 // and the issuer URL from inside the app container. HTTP side (headers, API, CSRF, SPA fallback,
 // issuer in-network) runs in a container: see stack-smoke-http.mjs. Exits non-zero if any check failed.
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
@@ -74,6 +75,51 @@ for (const image of ['budget-app:local', 'budget-web:local']) {
   check(
     `${image} is under ${SIZE_BUDGET_MB} MB compressed (${mb.toFixed(0)} MB)`,
     mb < SIZE_BUDGET_MB,
+  );
+}
+
+// Content of the images (TEST_PLAN §7.5): what runs, and nothing that was only needed to build it.
+const UNWANTED = [
+  /(^|\/)\.env/,
+  /(^|\/)(\.git|\.gradle|node_modules|test-data)\//,
+  /\.(java|kts|tsx?)$/,
+  /(^|\/)(package\.json|pnpm-lock\.yaml|openapi\.yaml)$/,
+];
+/** Also fine in a base image, but not in our own folders. */
+const UNWANTED_IN_OURS = [/(^|\/)(src|test|tests)\//, /\.map$/];
+async function filesIn(image) {
+  const container = capture('docker', ['create', image]).trim();
+  try {
+    const save = spawn('docker', ['export', container], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const list = spawn('tar', ['-tf', '-'], { stdio: ['pipe', 'pipe', 'inherit'] });
+    let names = '';
+    list.stdout.on('data', (chunk) => (names += chunk));
+    const [[saved], [listed]] = await Promise.all([
+      once(save, 'close'),
+      once(list, 'close'),
+      pipeline(save.stdout, list.stdin),
+    ]);
+    // Otherwise half a list would look like a clean image.
+    if (saved !== 0 || listed !== 0) throw new Error(`Can't list the files of ${image}`);
+    return names.split(/\r?\n/).filter(Boolean);
+  } finally {
+    capture('docker', ['rm', container]);
+  }
+}
+for (const [image, ours, expected] of [
+  ['budget-app:local', /^(app|healthcheck)\//, 'app/app.jar'],
+  ['budget-web:local', /^(srv|etc\/caddy)\//, 'srv/index.html'],
+]) {
+  const files = await filesIn(image);
+  const unwanted = files.filter(
+    (name) =>
+      UNWANTED.some((pattern) => pattern.test(name)) ||
+      (ours.test(name) && UNWANTED_IN_OURS.some((pattern) => pattern.test(name))),
+  );
+  check(
+    `${image} contains only what it runs (${files.length} files)`,
+    files.includes(expected) && unwanted.length === 0,
+    unwanted.slice(0, 5).join(', ') || `${expected} is missing`,
   );
 }
 

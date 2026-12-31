@@ -11,3 +11,9 @@ minimumReleaseAge: 1440
 blockExoticSubdeps: true
 # Refuse a version whose publishing trust (provenance, trusted publisher) is weaker than before.
 trustPolicy: no-downgrade
+overrides:
+  # workbox-build 7.4.1 asks for ^3.0.0-pre1, published without provenance, which trustPolicy refuses.
+  # 4.0.0 was published by the project's own GitHub workflow. Remove this when Workbox uses it (ADR 0019).
+  '@trickfilm400/rollup-plugin-off-main-thread': 4.0.0
+  # Fixes GHSA-w4g8-mp59-hhc3 and others: OSV-Scanner reports glob 11, and with it minimatch 10. Build time only.
+  'workbox-build>glob': 15.0.14

@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { MutationCache, onlineManager, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { ME_KEY } from './account';
 import { ApiError } from './errors';
@@ -12,6 +12,8 @@ function isTemporary(error: Error): boolean {
 }
 
 export function createQueryClient(): QueryClient {
+  // TanStack Query only listens for changes. The app can also start offline, from the service worker.
+  onlineManager.setOnline(navigator.onLine);
   /*
    * Every API call postpones the idle timeout on the server, so `sessionExpiresAt` goes stale. Ask
    * again after other calls, never on a timer: a timer would keep an unattended session alive.
