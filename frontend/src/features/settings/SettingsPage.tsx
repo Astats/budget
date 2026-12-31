@@ -13,6 +13,7 @@ import { errorMessage, fieldErrorMessages } from '@/api/error-messages';
 import { ApiError } from '@/api/errors';
 import { Field, NativeSelect } from '@/components/form/Field';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { QueryStatus } from '@/components/QueryStatus';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -201,15 +202,8 @@ export function SettingsPage() {
           <CardContent>
             {settings.data ? (
               <PreferencesForm current={settings.data} />
-            ) : settings.isError ? (
-              <div className="grid justify-items-start gap-4">
-                <p role="alert">{errorMessage(t, settings.error)}</p>
-                <Button type="button" onClick={() => void settings.refetch()}>
-                  {t('common.tryAgain')}
-                </Button>
-              </div>
             ) : (
-              <p role="status">{t('app.loading')}</p>
+              <QueryStatus query={settings} />
             )}
           </CardContent>
         </Card>

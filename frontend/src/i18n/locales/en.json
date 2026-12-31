@@ -23,7 +23,9 @@
   "common": {
     "save": "Save",
     "reload": "Reload",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "cancel": "Cancel",
+    "delete": "Delete"
   },
   "session": {
     "signIn": "Sign in",
@@ -38,6 +40,71 @@
     "expiring": "Your session ends at {{time}} because you have not been active.",
     "limit": "Your session ends at {{time}}. It cannot be extended: save your changes, then sign in again.",
     "stay": "Stay signed in"
+  },
+  "categories": {
+    "heading": {
+      "expense": "Expense categories",
+      "income": "Income categories"
+    },
+    "new": {
+      "expense": "New expense category",
+      "income": "New income category"
+    },
+    "kinds": {
+      "expense": "Expense",
+      "income": "Income"
+    },
+    "empty": "No categories yet.",
+    "name": "Name",
+    "color": "Color",
+    "icon": "Icon",
+    "create": "Create category",
+    "edit": "Edit {{name}}",
+    "delete": "Delete {{name}}",
+    "moveUp": "Move {{name}} up",
+    "moveDown": "Move {{name}} down",
+    "moved": "{{name}} is now number {{position}} of {{total}}.",
+    "created": "Category “{{name}}” created.",
+    "updated": "Category “{{name}}” saved.",
+    "deleted": "Category “{{name}}” deleted.",
+    "deletedAndMoved_one": "Category “{{name}}” deleted. {{count}} transaction moved to “{{target}}”.",
+    "deletedAndMoved_other": "Category “{{name}}” deleted. {{count}} transactions moved to “{{target}}”.",
+    "editTitle": "Edit “{{name}}”",
+    "deleteTitle": "Delete “{{name}}”?",
+    "deleteText": "You can restore it later.",
+    "inUse": "This category still has transactions. Move them to another category to delete it.",
+    "inUseNoTarget": "This category still has transactions. Create another category of the same type first, so that you can move them.",
+    "reassignTo": "Move transactions to",
+    "reassignAndDelete": "Move transactions and delete",
+    "deletedHeading": "Deleted categories",
+    "noneDeleted": "There are no deleted categories.",
+    "restore": "Restore",
+    "restoreLabel": "Restore {{name}}",
+    "restored": "Category “{{name}}” restored.",
+    "icons": {
+      "home": "Home",
+      "utensils": "Food",
+      "car": "Car",
+      "plug": "Utilities",
+      "heart-pulse": "Health",
+      "film": "Entertainment",
+      "shopping-bag": "Shopping",
+      "circle-ellipsis": "Other",
+      "briefcase": "Work",
+      "laptop": "Laptop",
+      "gift": "Gift",
+      "piggy-bank": "Savings",
+      "wallet": "Wallet",
+      "graduation-cap": "Education",
+      "plane": "Travel",
+      "baby": "Children",
+      "paw-print": "Pets",
+      "dumbbell": "Sports",
+      "smartphone": "Phone",
+      "book": "Books",
+      "coffee": "Coffee",
+      "tag": "Tag"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -65,7 +132,11 @@
       "service-unavailable": "The service is not available right now. Please try again later.",
       "precondition-failed": "This was changed elsewhere. Reload it, then make your change again.",
       "validation-failed": "Some values are not valid.",
-      "unknown-currency": "This currency is not supported."
+      "unknown-currency": "This currency is not supported.",
+      "not-found": "This no longer exists. It may have been deleted elsewhere.",
+      "category-name-taken": "Another category of this type already has this name.",
+      "category-order-mismatch": "The categories were changed elsewhere. Check the list, then move the category again.",
+      "too-many-categories": "You have reached the limit of 200 categories."
     },
     "fields": {
       "required": "This field is required.",

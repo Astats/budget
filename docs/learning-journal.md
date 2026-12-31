@@ -637,3 +637,37 @@ handling of ended sessions, and the first Playwright tests against the Compose s
 **Explore further**
 - Open the app in two tabs and leave one idle for half an hour. Which tab signs out, and how could a
   `BroadcastChannel` keep them in step?
+
+## Step 2.2 — Categories UI (2026-12-31)
+
+**What was built:** the categories page: list by kind, create, edit, reorder, delete (moving the transactions first
+if needed) and restore.
+
+**Concepts used**
+- Optimistic update: `onMutate` changes the cached list before the server answers, and `onSettled` reloads the
+  truth (`useReorderCategories` in `src/api/categories.ts`).
+- Mutation `scope`: mutations with the same scope run one after the other. Without it, two orders could overtake
+  each other and the older one would win.
+- Merge patch: `PATCH` with `application/merge-patch+json` changes only the properties it contains.
+- Native modal dialog: `showModal()` traps the focus and makes the rest of the page inert (`Dialog.tsx`).
+- A stateful fake: `FakeCategories` answers component tests like a small server, so a test can say "changed
+  elsewhere" instead of listing responses.
+
+**Decisions and trade-offs:** [ADR 0015](adr/0015-changing-categories-in-the-spa.md).
+
+**Gotchas hit**
+- `dialog.close()` returns the focus only while the element is still in the page. The cleanup of `useEffect` runs
+  too late for that; the cleanup of `useLayoutEffect` runs in time.
+- An E2E test failed only when the machine was busy: Playwright's `click()` waits until a button is enabled, but
+  `press()` doesn't. `--repeat-each` finds such tests before CI does.
+- Two deliberate bugs in the reordering survived the first tests, because the fake server answered faster than the
+  test clicked. Tests about overlapping requests need a server that is slower than the user.
+
+**Official docs**
+- [TanStack Query — Optimistic updates](https://tanstack.com/query/latest/docs/framework/react/guides/optimistic-updates)
+- [RFC 7396 — JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396)
+- [WAI-ARIA — Modal dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
+
+**Explore further**
+- Set the network to "Slow 3G" in the browser's developer tools and move a category up three times quickly. In
+  which order do the requests run, and what happens if you go offline after the second click?

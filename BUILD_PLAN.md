@@ -1154,7 +1154,11 @@ repo and CI.
   against an isolated Compose stack (app image from a host jar, web image from a host build). Breaking the cache
   clearing, the clock correction, the `ETag` or the no-polling rule each makes tests fail. The E2E job is added to
   `ci.yml` (first run: this PR). Transactions, categories, import/export and the dashboard are placeholders. ADR 0014.
-- [ ] 2.2 Categories UI
+- [x] 2.2 Categories UI — 2026-12-31 — No new dependencies. 121 frontend tests; 19 E2E tests (J6, reordering and dialog
+  focus with the keyboard, axe on the page and its dialogs in light and dark, desktop and phone) against an isolated
+  Compose stack (images from host builds, as in 2.1). Eight deliberate bugs, among them unordered moves and a wrong
+  content type, each make a component test fail. Backend unchanged. J6 creates its transaction through the API,
+  because the form comes in 2.3. ADR 0015.
 - [ ] 2.3 Transactions CRUD UI
 - [ ] 2.4 Transaction list: sorting, filtering, pagination
 - [ ] 2.5 Dashboard
@@ -1200,6 +1204,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-31 — ADR 0015: category dialogs fetch the version when they open; moves show at once and are sent in
+  sequence; deleted categories have their own list to restore from.
 - 2026-12-31 — ADR 0014: the SPA computes the session's end from `GET /me` and never polls; E2E tests that change an
   account create their own Keycloak user.
 - 2026-12-30 — ADR 0013: reports read the `transactions` table with their own SQL; `MoneyTotal` is a `BigInteger`;
@@ -1233,6 +1239,8 @@ repo and CI.
   delay) instead of Dependabot; CodeQL without a build.
 
 ### Open questions
+- Step 2.3: moving a category's transactions (`useDeleteCategory`) must also refresh cached transactions, and from
+  Step 2.5 the reports (ADR 0015).
 - Step 2.5: should the client send its current month to `/reports/monthly`? The server uses UTC, which is up to
   14 hours off (ADR 0013).
 - Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.
