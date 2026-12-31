@@ -27,8 +27,8 @@ cloud-native Java, AWS, containers and Kubernetes** by building something real e
 ## How to start the build
 
 1. Open this folder in Claude Code (or another agent).
-2. Say: **"Start the next step of BUILD_PLAN.md."** The agent reads AGENTS.md, finds the first unchecked
-   step, and works only on that.
+2. Say: **"Start the next step of BUILD_PLAN.md."** The agent reads AGENTS.md, gets the first
+   unchecked step with `pnpm step`, and works only on that.
 3. Review each step's commit and its journal entry. Steps marked 🧑 HUMAN need you (an AWS account, a
    domain, an approval).
 
@@ -106,6 +106,7 @@ pnpm lint:api        # Redocly lint of the contract
 pnpm codegen:drift   # regenerate everything; fails if the working tree changes
 pnpm check           # the always-green gate: api, backend (gradlew check), frontend (lint, typecheck, test, build)
 pnpm check frontend  # only some groups: api, backend, frontend, e2e
+pnpm check --verbose # print everything (default in CI); otherwise full logs are in build/check/
 ```
 
 `pnpm check` needs Docker running (backend integration tests use Testcontainers).

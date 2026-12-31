@@ -42,6 +42,10 @@ crash.*.log
 kubeconfig*
 *.kubeconfig
 
+# --- Claude Code: only the shared agents and launch config are committed ---
+.claude/worktrees/
+.claude/settings.local.json
+
 # --- IDEs and OS ---
 .idea/
 *.iml

@@ -1,5 +1,8 @@
 // `pnpm check`: the always-green gate (BUILD_PLAN §0 rule 4). Runs every check, then prints a
 // summary; exits non-zero if any failed. Usage: `pnpm check` or `pnpm check backend frontend`.
+// Locally the output of each check goes to build/check/*.log and only the end of a failed one is
+// printed (short output keeps an AI agent's context small). CI and `--verbose` print everything.
+import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { GRADLEW, ROOT, run } from './run.mjs';
@@ -27,7 +30,12 @@ const CHECKS = [
   ['e2e', 'typecheck', 'pnpm', ['--filter', 'e2e', 'typecheck'], ROOT],
 ];
 
-const groups = process.argv.slice(2);
+const LOG_DIR = path.join(ROOT, 'build', 'check');
+const TAIL_LINES = 60;
+
+const cliArgs = process.argv.slice(2);
+const verbose = cliArgs.includes('--verbose') || Boolean(process.env.CI);
+const groups = cliArgs.filter((arg) => arg !== '--verbose');
 const unknown = groups.filter((g) => !CHECKS.some(([group]) => group === g));
 if (unknown.length > 0) {
   console.error(`Unknown check group(s): ${unknown.join(', ')}. Use: api, backend, frontend, e2e.`);
@@ -35,11 +43,33 @@ if (unknown.length > 0) {
 }
 const selected = groups.length > 0 ? CHECKS.filter(([group]) => groups.includes(group)) : CHECKS;
 
+/** Runs one check with its output in a log file; prints the end of the log if the check fails. */
+function runQuietly(group, label, command, args, cwd) {
+  const log = path.join(LOG_DIR, `${group}-${label.replaceAll(' ', '-')}.log`);
+  const output = openSync(log, 'w');
+  let code;
+  try {
+    code = run(command, args, { cwd, output });
+  } finally {
+    closeSync(output);
+  }
+  if (code !== 0) {
+    const lines = readFileSync(log, 'utf8').trimEnd().split(/\r?\n/);
+    if (lines.length > TAIL_LINES) console.log(`… ${lines.length - TAIL_LINES} earlier lines in the log`);
+    console.log(lines.slice(-TAIL_LINES).join('\n'));
+    console.log(`Full log: ${path.relative(ROOT, log)}`);
+  }
+  return code;
+}
+
+if (!verbose) mkdirSync(LOG_DIR, { recursive: true });
 const results = [];
 for (const [group, label, command, args, cwd] of selected) {
   console.log(`\n━━━ ${group}: ${label} ━━━`);
   const started = performance.now();
-  const code = run(command, args, { cwd });
+  const code = verbose
+    ? run(command, args, { cwd })
+    : runQuietly(group, label, command, args, cwd);
   results.push({
     name: `${group}: ${label}`,
     ok: code === 0,
