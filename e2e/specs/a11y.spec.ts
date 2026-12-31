@@ -39,6 +39,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.goto('/');
         await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
         await expectAccessible(page, 'dashboard');
+        await page.getByRole('link', { name: 'Categories' }).click();
+        await page.getByText('Deleted categories').click();
+        await expect(page.getByRole('button', { name: 'Edit Food' })).toBeVisible();
+        await expectAccessible(page, 'categories');
+        await page.getByRole('button', { name: 'Edit Food' }).click();
+        await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+        await expectAccessible(page, 'edit category');
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Delete Food' }).click();
+        await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
+        await expectAccessible(page, 'delete category');
+        await page.keyboard.press('Escape');
         await page.getByRole('link', { name: 'Settings' }).click();
         await expect(page.getByLabel('Base currency')).toBeVisible();
         await expectAccessible(page, 'settings');

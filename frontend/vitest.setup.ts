@@ -18,6 +18,14 @@ afterAll(() => {
   server.close();
 });
 
+// jsdom has no modal dialogs. Focus trap, Escape and focus return are left to the E2E tests.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
+
 beforeEach(() => {
   startConsoleGuard();
   // jsdom has no matchMedia (used by the theme).

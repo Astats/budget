@@ -4,11 +4,12 @@ import { Link, type RouteObject } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { FullScreen } from '@/components/layout/FullScreen';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { CategoriesPage } from '@/features/categories/CategoriesPage';
 import { SessionGuard } from '@/features/session/SessionGuard';
 import { SignedOutPage } from '@/features/session/SignInScreen';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 
-/** Stands in for the pages of Steps 2.2–2.5 and 3.1–3.3. */
+/** Stands in for the pages of Steps 2.3–2.5 and 3.1–3.3. */
 function ComingSoon({ titleKey }: { titleKey: string }) {
   const { t } = useTranslation();
   return (
@@ -59,7 +60,7 @@ export const routes: RouteObject[] = [
           { path: 'transactions', element: <ComingSoon titleKey="nav.transactions" /> },
           { path: 'transactions/new', element: <ComingSoon titleKey="pages.newTransaction" /> },
           { path: 'transactions/:id', element: <ComingSoon titleKey="pages.editTransaction" /> },
-          { path: 'categories', element: <ComingSoon titleKey="nav.categories" /> },
+          { path: 'categories', element: <CategoriesPage /> },
           { path: 'import-export', element: <ComingSoon titleKey="nav.importExport" /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: '*', element: <NotFound /> },
