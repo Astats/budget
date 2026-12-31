@@ -4,6 +4,7 @@ import { createBrowserRouter } from 'react-router';
 
 import { createQueryClient } from './api/query-client';
 import { App } from './app/App';
+import { PwaUpdater } from './app/PwaUpdater';
 import { routes } from './app/router';
 import { initI18n } from './i18n';
 import { applyTheme } from './lib/theme';
@@ -19,6 +20,10 @@ if (!container) throw new Error('Root element missing');
 
 createRoot(container).render(
   <StrictMode>
-    <App queryClient={createQueryClient()} router={createBrowserRouter(routes)} />
+    <App
+      queryClient={createQueryClient()}
+      router={createBrowserRouter(routes)}
+      banner={<PwaUpdater />}
+    />
   </StrictMode>,
 );

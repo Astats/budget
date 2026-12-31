@@ -8,7 +8,7 @@ It is a server-centric rebuild of [IWA-2](../IWA-2) (a local-first, encrypted, o
 are the same; the architecture is deliberately different, because the goal of this project is to **learn
 cloud-native Java, AWS, containers and Kubernetes** by building something real end to end.
 
-> **Status:** the backend API is complete (Phase 1); the web UI is under construction (Phase 2). An AI coding agent builds it step by step from
+> **Status:** the backend API is complete (Phase 1); the web UI covers transactions, categories and the dashboard (Phase 2, milestone M1). An AI coding agent builds it step by step from
 > [BUILD_PLAN.md](BUILD_PLAN.md). Progress is tracked in [BUILD_PLAN.md §10](BUILD_PLAN.md#10-progress-tracker).
 
 ## Documents
@@ -89,6 +89,7 @@ pnpm --filter frontend lint                           # ESLint, incl. the securi
 pnpm --filter frontend typecheck
 pnpm --filter frontend test                           # Vitest: unit, component, MSW, lint self-tests
 pnpm --filter frontend build
+pnpm --filter frontend bundle                         # after a build: size budget (250 KB initial JS), no test code
 pnpm --filter frontend format                         # Prettier
 ```
 
@@ -104,7 +105,7 @@ types are generated from it on every build and never committed.
 ```powershell
 pnpm lint:api        # Redocly lint of the contract
 pnpm codegen:drift   # regenerate everything; fails if the working tree changes
-pnpm check           # the always-green gate: api, backend (gradlew check), frontend (lint, typecheck, test, build)
+pnpm check           # the always-green gate: api, backend (gradlew check), frontend (lint, typecheck, test, build, bundle)
 pnpm check frontend  # only some groups: api, backend, frontend, e2e
 pnpm check --verbose # print everything (default in CI); otherwise full logs are in build/check/
 ```
@@ -120,7 +121,7 @@ Desktop running.
 
 ```powershell
 pnpm stack:up            # build images, start, wait until healthy (creates .env from .env.example)
-pnpm stack:smoke         # health, non-root, image size, §6.3 headers, API, CSRF, sign-in redirect, issuer
+pnpm stack:smoke         # health, non-root, image size and content, §6.3 headers, API, CSRF, sign-in redirect, issuer
 pnpm stack:scan          # Trivy: fails on fixable CRITICAL vulnerabilities
 pnpm stack:logs app      # follow one service's logs
 pnpm stack:down          # stop (keeps data); add --volumes to delete the data too
@@ -135,7 +136,8 @@ Open https://localhost:8443 and sign in.
 | Dev users of realm `budget` | `alice`, `bob`: passwords in `.env` (dev-only) |
 | PostgreSQL (`budget_owner`, `budget_app`) | `127.0.0.1:5432`, database `budget` |
 
-**Trust Caddy's local certificate (once per machine).** Caddy signs `localhost` with its own CA, which
+**Trust Caddy's local certificate (once per machine).** Without it the app works, but it can't be installed or start
+offline: browsers accept a service worker only over a trusted connection. Caddy signs `localhost` with its own CA, which
 your browser does not know yet. Antivirus with HTTPS scanning (e.g. Avast Web Shield) replaces untrusted
 certificates with its own "untrusted" one, so trust Caddy's root for your Windows user (no admin rights
 needed; the stack must be running):

@@ -26,6 +26,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "tooling", "*.config.ts", "vitest.setup.ts"],
+  "include": ["src", "tooling", "*.config.ts", ".size-limit.ts", "vitest.setup.ts"],
   "exclude": ["tooling/lint-fixtures"]
 }

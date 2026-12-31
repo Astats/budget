@@ -75,6 +75,9 @@ frontend/src/
 - Server state only in TanStack Query; query keys per resource and filter; mutations invalidate precisely
   and use optimistic updates only where rollback is simple (delete + undo).
 - The ETag of each fetched resource is kept with it and sent as `If-Match`.
+- The service worker stores the files of the build and nothing else. Without a connection the offline screen hides the
+  app. New versions wait until the user reloads (ADR 0019).
+- The dashboard is part of the first download, every other page a file of its own.
 - On `401` anywhere: clear the cache, show the sign-in screen. On `412`: show "changed elsewhere" with a
   reload action.
 
@@ -321,6 +324,7 @@ New decisions go into [`docs/adr/`](adr/) (template `0000-template.md`). Expecte
 | 2.1 | How the SPA notices that the session ended |
 | 2.2 | How the SPA changes categories: versions, optimistic order |
 | 2.3 | The transaction form: decimals, idempotency keys, undo |
+| 2.6 | Offline screen, updates and the service worker |
 | 4.2 | Connection pool sizing with virtual threads; JVM memory flags |
 | 5.3 | Staging networking without NAT vs production-grade networking |
 | 6.1 | Image signing (cosign) or not |

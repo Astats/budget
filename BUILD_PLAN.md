@@ -1178,7 +1178,11 @@ repo and CI.
   dashboard too, axe with data in light and dark, desktop and phone) against an isolated Compose stack. Eight deliberate
   bugs, among them reports that aren't refreshed and totals as floats, each make a component test fail. Backend and
   contract unchanged. ADR 0018.
-- [ ] 2.6 PWA shell and production build
+- [x] 2.6 PWA shell and production build — 2026-12-31 — vite-plugin-pwa 2.0.0, Workbox 7.4.1, size-limit 14.3.0. Initial JS is
+  171 KB gzip (before: 216; limit: 250, checked by `pnpm check`). 355 frontend tests, 43 E2E tests (J15, SEC-W06, W08,
+  W12, update message, installability; the PWA tests also on the phone project) against an isolated Compose stack.
+  Deliberate bugs, among them a worker that caches API answers and one that swallows the sign-in paths, each make a test
+  fail. Caddy answers missing assets with 404. Two overrides for build dependencies of Workbox. ADR 0019.
 - [ ] 🏁 M1 tagged `v0.1.0`
 
 ### Phase 3 — Data portability
@@ -1220,6 +1224,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-31 — ADR 0019: the service worker stores only the build; the offline screen hides the app and keeps forms; a new
+  version reloads only the tab that agreed; two build dependencies of Workbox are pinned (provenance, OSV findings).
 - 2026-12-31 — ADR 0018: charts show only the base currency, each with a table of exact amounts; Recharts is loaded
   separately; report cache keys start with that of transactions; the current month stays the one in UTC.
 - 2026-12-31 — ADR 0017: `POST /transactions/search` replaces `GET /transactions`, because the search text must not be in
@@ -1263,6 +1269,8 @@ repo and CI.
 ### Open questions
 - On a phone, the message "Transaction saved." covers the "Save" button of the next new transaction until it goes away.
   SEC-W01 times out on the `mobile-chrome` project because of it (CI runs only Chromium). Move the message?
+- Step 6.5: CloudFront must answer missing files under `/assets` with a 404, not with `index.html`, and a change of the
+  security headers needs a new build of the SPA to reach browsers with the service worker (ADR 0019).
 - Steps 6.4, 6.5: the logs of the load balancer and CloudFront must leave out query strings on sign-in paths, as Caddy's
   does (ADR 0017).
 - Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.

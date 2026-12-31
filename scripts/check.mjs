@@ -25,6 +25,8 @@ const CHECKS = [
   ['frontend', 'typecheck', ...frontend('typecheck'), ROOT],
   ['frontend', 'test', ...frontend('test'), ROOT],
   ['frontend', 'build', ...frontend('build'), ROOT],
+  // Reads the result of the build: size budget and content (TEST_PLAN §7.5).
+  ['frontend', 'bundle', ...frontend('bundle'), ROOT],
   // Only static checks: running these tests needs the Compose stack (`pnpm test:e2e`).
   ['e2e', 'lint', 'pnpm', ['--filter', 'e2e', 'lint'], ROOT],
   ['e2e', 'typecheck', 'pnpm', ['--filter', 'e2e', 'typecheck'], ROOT],
