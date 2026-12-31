@@ -1,6 +1,6 @@
 import { expectAccessible } from '../fixtures/axe.ts';
 import { createTransactions } from '../fixtures/api.ts';
-import { useServiceWorker } from '../fixtures/service-worker.ts';
+import { installOldVersion, useServiceWorker } from '../fixtures/service-worker.ts';
 import { expect, test } from '../fixtures/test.ts';
 import { DashboardPage } from '../pages/DashboardPage.ts';
 
@@ -95,16 +95,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
 test('a new version waits until the user reloads @smoke', async ({ page, context }) => {
   const message = page.getByRole('alert').filter({ hasText: 'A new version of Budget' });
+  await installOldVersion(page);
   await page.goto('/signed-out');
-  await useServiceWorker(page);
   const other = await context.newPage();
   await other.goto('/signed-out');
   const otherMessage = other.getByRole('alert').filter({ hasText: 'A new version of Budget' });
   let otherLoads = 0;
   other.on('load', () => otherLoads++);
-
-  // Another address counts as another version of the worker. Playwright can't change the file itself.
-  await page.evaluate(() => navigator.serviceWorker.register('/sw.js?next').then(() => undefined));
 
   await expect(message).toBeVisible();
   await expect(otherMessage).toBeVisible();
@@ -116,7 +113,7 @@ test('a new version waits until the user reloads @smoke', async ({ page, context
   ]);
   const worker = () =>
     page.evaluate(() => navigator.serviceWorker.controller?.scriptURL.replace(/.*\//, ''));
-  await expect.poll(worker).toBe('sw.js?next');
+  await expect.poll(worker).toBe('sw.js');
 
   // The other tab may have a half-filled form, so it isn't reloaded.
   await expect(otherMessage).toBeVisible();
@@ -128,12 +125,7 @@ test('a new version also starts from a page without a service worker', async ({
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'reloads through the Chrome DevTools Protocol');
-  // The old version, installed from a page that isn't the app. The app then brings the new one.
-  await page.goto('/api/v1/info');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.register('/sw.js?old');
-    await navigator.serviceWorker.ready;
-  });
+  await installOldVersion(page);
   await page.goto('/signed-out');
   const message = page.getByRole('alert').filter({ hasText: 'A new version of Budget' });
   await expect(message).toBeVisible();
