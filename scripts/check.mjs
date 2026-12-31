@@ -2,7 +2,7 @@
 // summary; exits non-zero if any failed. Usage: `pnpm check` or `pnpm check backend frontend`.
 // Locally the output of each check goes to build/check/*.log and only the end of a failed one is
 // printed (short output keeps an AI agent's context small). CI and `--verbose` print everything.
-import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, fstatSync, mkdirSync, openSync, readSync } from 'node:fs';
 import path from 'node:path';
 
 import { GRADLEW, ROOT, run } from './run.mjs';
@@ -43,18 +43,28 @@ if (unknown.length > 0) {
 }
 const selected = groups.length > 0 ? CHECKS.filter(([group]) => groups.includes(group)) : CHECKS;
 
+/** Reads an open file from its start, whatever the current position of the descriptor is. */
+function readAll(fd) {
+  const buffer = Buffer.alloc(fstatSync(fd).size);
+  const length = readSync(fd, buffer, 0, buffer.length, 0);
+  return buffer.toString('utf8', 0, length);
+}
+
 /** Runs one check with its output in a log file; prints the end of the log if the check fails. */
 function runQuietly(group, label, command, args, cwd) {
   const log = path.join(LOG_DIR, `${group}-${label.replaceAll(' ', '-')}.log`);
-  const output = openSync(log, 'w');
+  // Read back through the same descriptor: opening the path again could find a different file.
+  const output = openSync(log, 'w+');
   let code;
+  let text = '';
   try {
     code = run(command, args, { cwd, output });
+    if (code !== 0) text = readAll(output);
   } finally {
     closeSync(output);
   }
   if (code !== 0) {
-    const lines = readFileSync(log, 'utf8').trimEnd().split(/\r?\n/);
+    const lines = text.trimEnd().split(/\r?\n/);
     if (lines.length > TAIL_LINES) console.log(`… ${lines.length - TAIL_LINES} earlier lines in the log`);
     console.log(lines.slice(-TAIL_LINES).join('\n'));
     console.log(`Full log: ${path.relative(ROOT, log)}`);
