@@ -136,18 +136,20 @@ test('J16 an export of the Monefy app', async ({ page, sessionPage, throwawayUse
   await expect(imports.preview).toContainText(
     'export of the Monefy app. Accounts are not imported',
   );
-  await expect(imports.rows).toHaveCount(8);
+  await expect(imports.rows).toHaveCount(10);
   await page.getByLabel('Create missing categories').check();
-  await page.getByRole('button', { name: 'Import 8 transactions' }).click();
-  await expect(page.getByText(/^8 transactions imported\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Import 10 transactions' }).click();
+  await expect(page.getByText(/^10 transactions imported\./)).toBeVisible();
 
   await transactions.open();
-  await expect(transactions.rows).toHaveCount(8);
+  await expect(transactions.rows).toHaveCount(10);
   await expect(transactions.row('Bus ticket')).toContainText('Oct 2, 2016');
   await expect(transactions.row('Bus ticket')).toContainText('-€5.60');
   await expect(transactions.row('Bus ticket')).toContainText('Transport');
   await expect(transactions.row('Salary, October')).toContainText('+€950.50');
   await expect(transactions.row('Taxi')).toContainText('-$15.00');
+  await expect(transactions.row('Party')).toContainText('-€1,234.50');
+  await expect(transactions.row('Bonus')).toContainText('+€2,500.00');
   await categories.open();
   await expect(page.getByRole('button', { name: 'Edit Pārtika' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Edit Gifts' })).toHaveCount(2);
@@ -155,7 +157,7 @@ test('J16 an export of the Monefy app', async ({ page, sessionPage, throwawayUse
   // The same file again.
   await imports.open();
   await imports.openPreview('monefy-basic');
-  await imports.expectCounts(0, 8, 0, 0);
+  await imports.expectCounts(0, 10, 0, 0);
   await expect(page.getByText('There is nothing to import with these options.')).toBeVisible();
 });
 

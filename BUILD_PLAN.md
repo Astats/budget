@@ -346,7 +346,7 @@ Any other header is read as the format of §4.4, with its errors for missing col
 | 1 `date` | `dd/MM/yyyy`, parsed strictly. Never guess `MM/dd`: an impossible date is a row error. |
 | 2 `account` | Not imported, because the app has no accounts. The preview says so. |
 | 3 `category` | Trimmed (Monefy keeps trailing spaces), then matched by name and kind as in §4.4. |
-| 4 `amount` | Signed: negative → `expense`, positive → `income`, zero → row error. The stored amount has no sign. Decimals as in §4.4. |
+| 4 `amount` | Signed: negative → `expense`, positive → `income`, zero → row error. The stored amount has no sign. Decimals as in §4.4. If the delimiter is `,`, commas may separate thousands in strict groups (`"2,500"`, `"-1,000.00"`); wrong groups (`1,00`, `0,500`) are row errors. |
 | 5 `currency` | Currency of the transaction. |
 | 6, 7 `converted amount`, `currency` | Ignored: no FX conversion (AD9). |
 | 8 `description` | → `note`, trimmed; may be empty. |
@@ -1225,7 +1225,7 @@ repo and CI.
   SEC-W10 new) against an isolated Compose stack. By hand, through Caddy: a failure halfway reaches the browser as an
   error, and slow clients lose the connection after 2 minutes at the latest. Spring Session could commit the
   transaction of others; that is an error now. ADR 0020.
-- [x] 3.2 CSV import — 2026-12-31 — Commons CSV 1.14.1. 248 unit, 486 integration, 377 frontend and
+- [x] 3.2 CSV import — 2026-12-31 — Commons CSV 1.14.1. 265 unit, 486 integration, 377 frontend and
   52 E2E tests (J10, J11, J16, SEC-W11 new) against an isolated Compose stack. 10,000 rows are checked, imported and checked
   again as duplicates in less than 10 s (N8). E2E ran in Chromium only (import also on the phone project): Firefox and
   WebKit are not installed here. ADR 0021.
@@ -1268,6 +1268,8 @@ repo and CI.
 - 2026-12-31 — Owner decision: the CSV import also accepts exports of the Monefy app (F5, §4.4.1, Step 3.2, J16).
   Import only; no accounts and no currency conversion are added to the app. Monefy's `account` is dropped, not kept in
   the note.
+  The owner's export has no transfers between accounts and no opening balances, so there is no special rule for them: such
+  rows would be imported as ordinary income or expenses.
 - 2026-12-31 — ADR 0021: CSV imports are staged in PostgreSQL for 30 minutes and committed in one transaction, which looks for
   duplicates again; a policy for transactions without a user lets a job delete expired imports; CSRF tokens only from the
   header.
@@ -1321,9 +1323,6 @@ repo and CI.
 - 🧑 Owner: a file with ids that you don't have (exported from another account or IWA-2) can be imported twice, because
   imported rows get new ids and §4.4 compares rows with an id only by id. Recommendation: if the id is unknown, compare the
   values too.
-- 🧑 Owner: the sample Monefy file has no transfers between accounts, no opening balances and no amounts of
-  1,000 or more. If your full export has them, show how those rows look (invented values are enough). Without a rule,
-  transfers and opening balances are imported as income and expenses. Amounts like `1,000.00` are errors of the row.
 - On a phone, the message "Transaction saved." covers the "Save" button of the next new transaction until it goes away.
   SEC-W01 times out on the `mobile-chrome` project because of it (CI runs only Chromium). Move the message?
 - Step 4.2: each running export holds a database connection until the client has received it (at most 2 minutes). Limit the

@@ -2,7 +2,7 @@ date,account,category,amount,currency,converted amount,currency,description
 02/10/2016,Cash,Food,-4.5,EUR,-4.5,EUR,ok 1
 10/13/2016,Cash,Food,-4.5,EUR,-4.5,EUR,no month 13
 04/10/2016,Cash,Food,0,EUR,0,EUR,zero
-05/10/2016,Cash,Food,"-1,000.00",EUR,"-1,000.00",EUR,grouped digits
+05/10/2016,Cash,Food,"-1,00",EUR,"-1,00",EUR,wrong groups
 06/10/2016,Cash,Food,--5,EUR,--5,EUR,two signs
 07/10/2016,Cash,,-5,EUR,-5,EUR,no category
 08/10/2016,Cash,Food,-5,XYZ,-5,EUR,no such currency

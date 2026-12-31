@@ -326,16 +326,16 @@ class ImportIT {
     void monefy() {
         Reply job = upload("monefy-basic").expect(201);
         assertThat(job.text("$.format")).isEqualTo("monefy");
-        assertThat(counts(job)).startsWith(8, 0, 0, 0);
+        assertThat(counts(job)).startsWith(10, 0, 0, 0);
         assertThat(job.texts("$.newCategories[*]['kind','name']").toString())
                 .contains("{\"kind\":\"expense\",\"name\":\"Pārtika\"}", "{\"kind\":\"expense\",\"name\":\"Gifts\"}");
 
         Reply result = commit(job, true, true).expect(200);
 
-        assertThat(result.number("$.imported")).isEqualTo(8);
+        assertThat(result.number("$.imported")).isEqualTo(10);
         assertThat(notes(alice)).contains("'t was good", "Žāvētas ķiršu ogas");
         Reply again = upload("monefy-basic").expect(201);
-        assertThat(counts(again)).containsExactly(0, 8, 0, 0, 0, 0);
+        assertThat(counts(again)).containsExactly(0, 10, 0, 0, 0, 0);
         assertThat(counts(upload("monefy-mixed-invalid-rows").expect(201))).startsWith(2, 0, 8, 9);
     }
 

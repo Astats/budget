@@ -216,9 +216,10 @@ correctness; the user-isolation row in the BOLA matrix (§6.1 SEC-A01). Specific
   generated at test time: `too-many-rows` (50,001), `too-large` (6 MB).
 - Monefy: sign → kind and an amount without sign; `dd/MM/yyyy` (`02/10/2016` is 2 October, `10/13/2016` is a row
   error); trailing spaces in categories and notes; Latvian letters; empty note; the first `currency` is used when the
-  two differ; zero amount → row error; one category name used for income and expense → two categories; a leading
-  `'` is kept; blank last line; equal rows in one file are all imported; the second import finds only duplicates; a
-  header that is almost Monefy's → missing-columns error.
+  two differ; zero amount → row error; `"2,500"` is 2500, wrong groups such as `1,00` are row errors, and with
+  the delimiter `;` a comma is always a decimal one; one category name used for income and expense → two categories; a
+  leading `'` is kept; blank last line; equal rows in one file are all imported; the second import finds only
+  duplicates; a header that is almost Monefy's → missing-columns error.
 - Property test: export → import of random ledgers reproduces the same rows (except ids).
 - Commit is atomic: inject a failure on the last row (test-only DB trigger in the test schema, or a
   constraint violation crafted in data) → no categories and no rows remain.

@@ -25,7 +25,9 @@ an unknown source: it may be large, malformed or malicious, and it must not stay
   itself is never on a disk: Tomcat keeps up to 5 MB in memory (`file-size-threshold`).
 - **Two readers, one row type.** The first row decides between our format and Monefy's. After that, nothing knows which it
   was. The type that the browser declares is ignored.
-- **Never guess.** An impossible date, digits in groups (`1,000.00`) or too many cells are errors of the row.
+- **Never guess.** An impossible date, digits in groups (`1,000.00`) or too many cells are errors of the row. Monefy files
+  with the delimiter `,` are the exception for groups: Monefy writes `"2,500"`, and its decimals have a point, so a comma
+  between strict groups of three can only separate thousands. Anything else, such as `1,00` or `0,500`, stays an error.
 - **The commit is one transaction.** It locks all imports of the user, so two commits run one after the other, and
   looks for duplicates again: the same file may have been imported since the preview. That happens before the first row is
   added, so equal rows within a file are no duplicates of each other.

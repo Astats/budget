@@ -7,4 +7,6 @@
 10/10/2016,Card,Salary,950.5,EUR,950.5,EUR,"Salary, October"
 31/10/2016,Card,Transport ,-15,USD,-13.64,EUR,Taxi
 01/11/2016,Cash,Food,-3,EUR,-3,EUR,'t was good
+02/11/2016,Card,Food,"-1,234.5",EUR,"-1,234.5",EUR,Party
+03/11/2016,Card,Salary,"2,500",EUR,"2,500",EUR,Bonus
 

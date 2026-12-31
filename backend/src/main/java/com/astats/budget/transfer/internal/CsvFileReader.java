@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import org.apache.commons.csv.CSVException;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -48,6 +49,12 @@ final class CsvFileReader {
             DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
     private static final DateTimeFormatter MONEFY_DATE =
             DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
+
+    /**
+     * Digits in groups, as Monefy writes amounts from 1,000. No zero in front: {@code 0,500} would be a decimal comma. Six
+     * groups are more than any amount that we accept.
+     */
+    private static final Pattern MONEFY_THOUSANDS = Pattern.compile("[1-9][0-9]{0,2}(,[0-9]{3}){1,6}(|[.][0-9]*)");
 
     /** How to understand a row, once the first one has told the format. */
     private interface Layout {
@@ -260,10 +267,15 @@ final class CsvFileReader {
             String unsigned = negative ? signed.substring(1) : signed;
             AmountMinor amount = unsigned.startsWith("-") // "--5" isn't an amount without the sign that we forbid
                     ? check.error(Column.AMOUNT, Code.INVALID)
-                    : check.amount(unsigned, currency, style(unsigned, delimiter));
+                    : check.amount(withoutThousands(unsigned), currency, style(unsigned, delimiter));
             String note = check.note(cell(cells, 7).trim());
             return row(
                     number, check, null, negative ? Kind.EXPENSE : Kind.INCOME, amount, currency, category, date, note);
+        }
+
+        /** Only if commas separate the cells. In the other files they are decimal ones. */
+        private String withoutThousands(String amount) {
+            return delimiter == ',' && MONEFY_THOUSANDS.matcher(amount).matches() ? amount.replace(",", "") : amount;
         }
     }
 }

@@ -323,11 +323,13 @@ class CsvFileReaderTest {
                         tuple("2016-10-06", "income", 5_000L, "EUR", "Gifts", "From grandmother"),
                         tuple("2016-10-10", "income", 95_050L, "EUR", "Salary", "Salary, October"),
                         tuple("2016-10-31", "expense", 1_500L, "USD", "Transport", "Taxi"),
-                        tuple("2016-11-01", "expense", 300L, "EUR", "Food", "'t was good"));
+                        tuple("2016-11-01", "expense", 300L, "EUR", "Food", "'t was good"),
+                        tuple("2016-11-02", "expense", 123_450L, "EUR", "Food", "Party"),
+                        tuple("2016-11-03", "income", 250_000L, "EUR", "Salary", "Bonus"));
     }
 
     @Test
-    @DisplayName("Monefy: grouped digits and month-first dates are errors, never guesses")
+    @DisplayName("Monefy: wrongly grouped digits and month-first dates are errors, never guesses")
     void monefyInvalid() throws IOException {
         Result result = file("monefy-mixed-invalid-rows");
 
@@ -343,6 +345,56 @@ class CsvFileReaderTest {
                         "9 amount too-many-decimals",
                         "10 row too-many-cells");
         assertThat(result.valid()).extracting(FileRow.Valid::note).containsExactly("ok 1", "ok 2");
+    }
+
+    @DisplayName("Monefy: commas between the thousands are left out")
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "2,500        | income  | 250000",
+                "-1,000.00    | expense | 100000",
+                "-12,345.6    | expense | 1234560",
+                "1,234,567.89 | income  | 123456789"
+            })
+    void monefyThousands(String amount, String kind, long minor) throws IOException {
+        FileRow.Valid row = own(MONEFY + "06/06/2017,Cash,Loan,\"" + amount + "\",EUR,1,EUR,Loan")
+                .only();
+        assertThat(row.kind().apiValue()).isEqualTo(kind);
+        assertThat(row.amount().value()).isEqualTo(minor);
+    }
+
+    @DisplayName("Monefy: commas in any other place are errors, never guesses")
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "1,00",
+                "0,500",
+                "12,34.5",
+                "1,0000",
+                ",500",
+                "1,234,56",
+                "1234,567",
+                "1,,000",
+                "2,500,",
+                "1.5,000",
+                "--2,500",
+                "1,000.555"
+            })
+    void monefyWrongGroups(String amount) throws IOException {
+        assertThat(own(MONEFY + "06/06/2017,Cash,Loan,\"" + amount + "\",EUR,1,EUR,Loan")
+                        .errors())
+                .containsExactly("2 amount " + (amount.equals("1,000.555") ? "too-many-decimals" : "invalid"));
+    }
+
+    @Test
+    @DisplayName("Monefy: with semicolons, commas are decimal ones, never thousands")
+    void monefySemicolonsThousands() throws IOException {
+        String header = MONEFY.replace(',', ';');
+        assertThat(own(header + "02/10/2016;Cash;Food;2,500;EUR;1;EUR;x").errors())
+                .containsExactly("2 amount too-many-decimals");
+        assertThat(own(header + "02/10/2016;Cash;Food;1,000.00;EUR;1;EUR;x").errors())
+                .containsExactly("2 amount invalid");
     }
 
     @Test
