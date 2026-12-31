@@ -318,6 +318,7 @@ New decisions go into [`docs/adr/`](adr/) (template `0000-template.md`). Expecte
 | 1.3 | What the session keeps after sign-in |
 | 1.4 | Category rules across modules and rows |
 | 1.6 | JPA Specification vs `JdbcClient` for the list query |
+| 2.1 | How the SPA notices that the session ended |
 | 4.2 | Connection pool sizing with virtual threads; JVM memory flags |
 | 5.3 | Staging networking without NAT vs production-grade networking |
 | 6.1 | Image signing (cosign) or not |

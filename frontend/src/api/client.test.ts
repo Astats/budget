@@ -28,7 +28,9 @@ afterEach(() => {
 
 describe('api client', () => {
   it('returns typed data from the contract', async () => {
-    const { data } = await createApiClient({ baseUrl: BASE }).GET('/api/v1/info');
+    const { data } = await createApiClient({ baseUrl: BASE, onUnauthorized: vi.fn() }).GET(
+      '/api/v1/info',
+    );
 
     expect(data).toEqual(fixtures.info);
   });
@@ -36,7 +38,7 @@ describe('api client', () => {
   it('turns problem+json into an ApiError with the stable code', async () => {
     server.use(http.get(`${BASE}/api/v1/info`, () => problem(429, 'rate-limited')));
 
-    const error: unknown = await createApiClient({ baseUrl: BASE })
+    const error: unknown = await createApiClient({ baseUrl: BASE, onUnauthorized: vi.fn() })
       .GET('/api/v1/info')
       .catch((e: unknown) => e);
 
@@ -47,13 +49,15 @@ describe('api client', () => {
   it('uses http-<status> when the error is not problem+json', async () => {
     server.use(http.get(`${BASE}/api/v1/info`, () => new HttpResponse('oops', { status: 502 })));
 
-    await expect(createApiClient({ baseUrl: BASE }).GET('/api/v1/info')).rejects.toMatchObject({
+    await expect(
+      createApiClient({ baseUrl: BASE, onUnauthorized: vi.fn() }).GET('/api/v1/info'),
+    ).rejects.toMatchObject({
       status: 502,
       code: 'http-502',
     });
   });
 
-  it('starts sign-in on 401 and still rejects', async () => {
+  it('reports a 401 and still rejects', async () => {
     server.use(http.get(`${BASE}/api/v1/info`, () => problem(401, 'unauthenticated')));
     const onUnauthorized = vi.fn();
 

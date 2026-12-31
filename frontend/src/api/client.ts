@@ -2,6 +2,7 @@ import createClient, { type Client, type Middleware } from 'openapi-fetch';
 
 import { toApiError } from './errors';
 import type { paths } from './schema';
+import { session } from './session';
 
 /*
  * The only HTTP client of the app (lint-enforced: no fetch outside src/api). Everything goes to
@@ -15,6 +16,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
 
 /** OIDC client registration in Spring (`keycloak` locally, `cognito` on AWS). */
 const REGISTRATION_ID = import.meta.env.VITE_OIDC_REGISTRATION_ID ?? 'keycloak';
+/** Opened with a full page load: the backend redirects to the identity provider. */
 export const SIGN_IN_PATH = `/oauth2/authorization/${encodeURIComponent(REGISTRATION_ID)}`;
 
 export function readCookie(name: string, cookies: string = document.cookie): string | undefined {
@@ -37,7 +39,7 @@ export const csrfMiddleware: Middleware = {
 
 /**
  * Turns every non-2xx response into a thrown ApiError (so TanStack Query sees a failure), and
- * starts sign-in on 401: the API never redirects to the IdP itself (BUILD_PLAN §6.2).
+ * reports a 401: the API never redirects to the IdP itself (BUILD_PLAN §6.2).
  */
 export function errorMiddleware(onUnauthorized: () => void): Middleware {
   return {
@@ -49,23 +51,30 @@ export function errorMiddleware(onUnauthorized: () => void): Middleware {
   };
 }
 
-export function redirectToSignIn(): void {
-  window.location.assign(SIGN_IN_PATH);
-}
-
 export interface ApiClientOptions {
-  /** Absolute origin for tests; the app uses relative URLs (same origin). */
+  /** Defaults to the page's own origin (AD14). Absolute, because Node's `Request` needs it in tests. */
   baseUrl?: string;
-  onUnauthorized?: () => void;
+  onUnauthorized: () => void;
 }
 
 export type ApiClient = Client<paths>;
 
-export function createApiClient(options: ApiClientOptions = {}): ApiClient {
-  const client = createClient<paths>({ baseUrl: options.baseUrl ?? '' });
-  client.use(csrfMiddleware, errorMiddleware(options.onUnauthorized ?? redirectToSignIn));
+export function createApiClient({
+  baseUrl = window.location.origin,
+  onUnauthorized,
+}: ApiClientOptions): ApiClient {
+  const client = createClient<paths>({
+    baseUrl,
+    // Looked up at each call: `api` below is created on import, before MSW replaces fetch in tests.
+    fetch: (request) => globalThis.fetch(request),
+  });
+  client.use(csrfMiddleware, errorMiddleware(onUnauthorized));
   return client;
 }
 
-/** The app-wide client. Query hooks (Phase 2) wrap it. */
-export const api = createApiClient();
+/** The app-wide client. The query hooks in this folder wrap it. */
+export const api = createApiClient({
+  onUnauthorized: () => {
+    session.unauthorized();
+  },
+});

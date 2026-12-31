@@ -1,8 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createBrowserRouter } from 'react-router';
 
+import { createQueryClient } from './api/query-client';
 import { App } from './app/App';
-import { ThemeProvider } from './app/ThemeProvider';
+import { routes } from './app/router';
 import { initI18n } from './i18n';
 import { applyTheme } from './lib/theme';
 import { readUiPrefs } from './lib/ui-prefs';
@@ -17,8 +19,6 @@ if (!container) throw new Error('Root element missing');
 
 createRoot(container).render(
   <StrictMode>
-    <ThemeProvider initialTheme={prefs.theme}>
-      <App />
-    </ThemeProvider>
+    <App queryClient={createQueryClient()} router={createBrowserRouter(routes)} />
   </StrictMode>,
 );

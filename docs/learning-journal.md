@@ -599,3 +599,41 @@ whole API in `backend/http/`.
 **Explore further**
 - Remove `deleted_at IS NULL` from one query and run `ReportPropertiesIT`. How small is the ledger that jqwik
   reports, compared with the first one that failed?
+
+## Step 2.1 — App shell, authentication flow and settings (2026-12-31)
+
+**What was built:** the web app's frame: sign-in and signed-out screens, navigation, Settings, account deletion,
+handling of ended sessions, and the first Playwright tests against the Compose stack.
+
+**Concepts used**
+- BFF guard: the cookie is `HttpOnly`, so the SPA asks `GET /me` who is signed in (`SessionGuard.tsx`). The guard is
+  for convenience; the API protects the data.
+- Server state: TanStack Query holds a cache of what the server said, not the truth. That gives "forget everything"
+  a precise meaning: `queryClient.clear()` (`src/api/account.ts`).
+- Optimistic locking in a UI: the form keeps only the user's changes and sends the `ETag` it displays. A 412 becomes
+  "changed elsewhere" (`SettingsPage.tsx`).
+- Playwright fixtures: `guard` wraps every test and fails it on CSP violations, foreign requests, unexpected
+  storage or cookies (`e2e/fixtures/`).
+
+**Decisions and trade-offs**
+- The SPA computes the session's end instead of polling: [ADR 0014](adr/0014-session-state-in-the-spa.md).
+- Tests that change an account create a Keycloak user through its admin API. Otherwise every local run would
+  delete alice's data.
+- No Radix and no form library yet: native elements and three selects don't need them.
+
+**Gotchas hit**
+- `openapi-fetch` remembers `fetch` when the client is created. Our client is created on import, before MSW replaces
+  `fetch`, so the tests called the real network. It now looks `fetch` up at each call.
+- Chromium logs every 4xx as a console error. The guard has to know which answers the app expects.
+- `<html lang>` must name the language of the texts, not the chosen locale: with `de-DE` the numbers are German but
+  the texts are still English, and a screen reader would read them with a German voice.
+
+**Official docs**
+- [TanStack Query — Important defaults](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)
+- [React Router — Routing](https://reactrouter.com/start/data/routing)
+- [Playwright — Fixtures](https://playwright.dev/docs/test-fixtures)
+- [MDN — If-Match](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Match)
+
+**Explore further**
+- Open the app in two tabs and leave one idle for half an hour. Which tab signs out, and how could a
+  `BroadcastChannel` keep them in step?
