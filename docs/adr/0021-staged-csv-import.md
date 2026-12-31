@@ -48,8 +48,9 @@ an unknown source: it may be large, malformed or malicious, and it must not stay
   and not a broken connection. A larger one may still see the broken connection. The SPA checks the size first.
 - Every instance runs the purge every 5 minutes. That several do so at once is harmless.
 - Until the purge has run, up to 5 minutes after the end, expired rows are in the database, but no request can reach them.
-- Imported rows get new ids. If a file has ids that the user doesn't have (from another account), importing it twice isn't
-  noticed: see the open question.
+- Imported rows get new ids. So the ids of a file from another account stay unknown, and rows are compared by their values
+  too. Two transactions that are really different but equal in all values count as duplicates then. The preview shows them,
+  and the user can import them anyway.
 
 ## Learn more
 

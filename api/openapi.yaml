@@ -1948,8 +1948,8 @@ components:
           format: int32
           minimum: 0
           description: >-
-            Rows whose `id` is that of a transaction of the user, or, without an `id`, with the same date, kind,
-            amount, currency and note as one. Equal rows in the file are not duplicates of each other.
+            Rows with the `id` of one of the user's transactions, or with the same date, kind, amount, currency and
+            note as one that isn't deleted. Equal rows in the file are not duplicates of each other.
         invalid:
           type: integer
           format: int32

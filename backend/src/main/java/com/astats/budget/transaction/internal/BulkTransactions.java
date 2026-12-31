@@ -71,7 +71,7 @@ class BulkTransactions implements TransactionImport {
                         SELECT c.position FROM candidates c
                         JOIN transactions t ON t.date = c.date AND t.kind = c.kind AND t.amount_minor = c.amount
                             AND t.currency = c.currency AND t.note = c.note
-                        WHERE c.id IS NULL AND t.user_id = :userId AND t.deleted_at IS NULL""")
+                        WHERE t.user_id = :userId AND t.deleted_at IS NULL""")
                 .param("candidates", json.writeValueAsString(values))
                 .param("userId", currentUser.requireId())
                 .query(row -> {

@@ -320,8 +320,9 @@ user always comes from the session.
   accepts `,` as decimal separator when the delimiter is `;`), with no more decimals than the currency
   allows; `category` = category name (created on commit if missing **and** the user ticked "create
   missing categories"); `id` optional.
-- **Duplicates:** a row is a duplicate if its `id` matches one of the user's transactions, or (no `id`) if
-  a non-deleted transaction has the same (`date`, `kind`, `amount_minor`, `currency`, `note`). The user
+- **Duplicates:** a row is a duplicate if its `id` matches one of the user's transactions, or (without an
+  `id`, or with one that the user doesn't have) if a non-deleted transaction has the same (`date`, `kind`,
+  `amount_minor`, `currency`, `note`). The user
   chooses skip or import. Imported rows always get **new server ids**.
 - **Limits:** max 5 MB, max 50,000 rows, max 500 chars per field. Checked before and while parsing
   (streaming); exceeding them → 413/422 with a clear `code`.
@@ -1225,7 +1226,7 @@ repo and CI.
   SEC-W10 new) against an isolated Compose stack. By hand, through Caddy: a failure halfway reaches the browser as an
   error, and slow clients lose the connection after 2 minutes at the latest. Spring Session could commit the
   transaction of others; that is an error now. ADR 0020.
-- [x] 3.2 CSV import — 2026-12-31 — Commons CSV 1.14.1. 265 unit, 486 integration, 377 frontend and
+- [x] 3.2 CSV import — 2026-12-31 — Commons CSV 1.14.1. 265 unit, 487 integration, 377 frontend and
   52 E2E tests (J10, J11, J16, SEC-W11 new) against an isolated Compose stack. 10,000 rows are checked, imported and checked
   again as duplicates in less than 10 s (N8). E2E ran in Chromium only (import also on the phone project): Firefox and
   WebKit are not installed here. ADR 0021.
@@ -1265,6 +1266,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-31 — Owner decision: rows with an `id` that the user doesn't have are compared by their values too (§4.4). So a
+  file from another account or IWA-2 isn't imported twice unnoticed.
 - 2026-12-31 — Owner decision: the CSV import also accepts exports of the Monefy app (F5, §4.4.1, Step 3.2, J16).
   Import only; no accounts and no currency conversion are added to the app. Monefy's `account` is dropped, not kept in
   the note.
@@ -1320,9 +1323,6 @@ repo and CI.
 ### Open questions
 - 🧑 Owner: the Keycloak container of the local stack on this computer is from 2026-12-18 and doesn't know `/signed-out`, so
   signing out ends with "Invalid redirect uri". Recreate it (its users are imported again).
-- 🧑 Owner: a file with ids that you don't have (exported from another account or IWA-2) can be imported twice, because
-  imported rows get new ids and §4.4 compares rows with an id only by id. Recommendation: if the id is unknown, compare the
-  values too.
 - On a phone, the message "Transaction saved." covers the "Save" button of the next new transaction until it goes away.
   SEC-W01 times out on the `mobile-chrome` project because of it (CI runs only Chromium). Move the message?
 - Step 4.2: each running export holds a database connection until the client has received it (at most 2 minutes). Limit the

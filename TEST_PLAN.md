@@ -220,6 +220,8 @@ correctness; the user-isolation row in the BOLA matrix (§6.1 SEC-A01). Specific
   the delimiter `;` a comma is always a decimal one; one category name used for income and expense → two categories; a
   leading `'` is kept; blank last line; equal rows in one file are all imported; the second import finds only
   duplicates; a header that is almost Monefy's → missing-columns error.
+- Duplicates: rows with ids that the user doesn't have are compared by their values, so importing a file of another
+  account twice finds only duplicates.
 - Property test: export → import of random ledgers reproduces the same rows (except ids).
 - Commit is atomic: inject a failure on the last row (test-only DB trigger in the test schema, or a
   constraint violation crafted in data) → no categories and no rows remain.

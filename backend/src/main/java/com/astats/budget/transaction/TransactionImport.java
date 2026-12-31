@@ -23,8 +23,8 @@ public interface TransactionImport {
     record NewRow(Kind kind, AmountMinor amount, CurrencyCode currency, UUID categoryId, LocalDate date, String note) {}
 
     /**
-     * The positions of the candidates that the user already has (BUILD_PLAN §4.4): with an id, a transaction with
-     * this id, also a deleted one; without, an active one with the same values. The category isn't compared.
+     * The positions of the candidates that the user already has (BUILD_PLAN §4.4): a transaction with the
+     * same id, also a deleted one, or an active one with the same values. The category isn't compared.
      */
     BitSet findDuplicates(List<Candidate> candidates);
 

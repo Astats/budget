@@ -322,6 +322,27 @@ class ImportIT {
     }
 
     @Test
+    @DisplayName("ids that the user doesn't have: the values decide, so a second import finds duplicates")
+    void duplicatesWithUnknownIds() {
+        String file = COLUMNS + """
+                2026-03-01,expense,10.00,EUR,Food,first,0192f0c1-7a3b-7c3d-8e4f-0000000000a1
+                2026-03-02,expense,20.00,EUR,Food,second,0192f0c1-7a3b-7c3d-8e4f-0000000000a2
+                """;
+        Reply first = upload(file).expect(201);
+        Reply second = upload(file).expect(201);
+        assertThat(counts(second)).startsWith(2, 0);
+        commit(first).expect(200);
+
+        assertThat(commit(second).expect(200).number("$.skippedDuplicates")).isEqualTo(2);
+        assertThat(counts(upload(file).expect(201))).startsWith(0, 2);
+        assertThat(counts(upload(file.replace("20.00", "20.01")).expect(201))).startsWith(1, 1);
+        assertThat(transactions(alice)).isEqualTo(2);
+
+        execute("UPDATE transactions SET deleted_at = now()");
+        assertThat(counts(upload(file).expect(201))).startsWith(2, 0);
+    }
+
+    @Test
     @DisplayName("Monefy: everything is imported, equal rows too, and a second import finds only duplicates")
     void monefy() {
         Reply job = upload("monefy-basic").expect(201);
