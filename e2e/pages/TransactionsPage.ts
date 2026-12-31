@@ -11,10 +11,17 @@ export interface TransactionInput {
 }
 
 export class TransactionsPage {
+  /** Rows of the table on large screens, cards on small ones. */
   readonly rows: Locator;
+  readonly search: Locator;
 
   constructor(private readonly page: Page) {
-    this.rows = page.getByRole('list', { name: 'Transactions' }).getByRole('listitem');
+    this.rows = page
+      .getByRole('table', { name: 'Transactions' })
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell') }) // not the column headers
+      .or(page.getByRole('list', { name: 'Transactions' }).getByRole('listitem'));
+    this.search = page.getByLabel('Search notes');
   }
 
   async open(): Promise<void> {
@@ -24,6 +31,12 @@ export class TransactionsPage {
 
   row(text: string): Locator {
     return this.rows.filter({ hasText: text });
+  }
+
+  /** These transactions and no others, in this order. */
+  async expectRows(...notes: string[]): Promise<void> {
+    await expect(this.rows).toHaveCount(notes.length);
+    await expect(this.rows).toContainText(notes);
   }
 
   button(name: string): Locator {
@@ -37,7 +50,7 @@ export class TransactionsPage {
     if (currency) await this.page.getByLabel('Currency').selectOption(currency);
     await this.page.getByLabel('Category').selectOption({ label: category });
     if (date) await this.page.getByLabel('Date').fill(date);
-    if (note) await this.page.getByLabel('Note').fill(note);
+    if (note) await this.page.getByLabel('Note', { exact: true }).fill(note);
     await this.button('Save').click();
     await expect(this.page.getByText('Transaction saved.')).toBeVisible();
   }

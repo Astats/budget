@@ -706,3 +706,41 @@ if needed) and restore.
 **Explore further**
 - In the developer tools, block the answer of `POST /transactions` (or go offline right after clicking "Save"), then
   save again. Compare the `Idempotency-Key` headers. What happens if you change the note in between?
+
+## Step 2.4 — Transaction list: sorting, filtering, pagination (2026-12-31)
+
+**What was built:** the list as a sortable table (cards on phones) with filters, search and pages; the search moved from a
+`GET` to a `POST`, and Caddy got an access log.
+
+**Concepts used**
+- Search by `POST`: URLs are kept in logs and histories, bodies aren't. So the search text travels in the body
+  (`searchTransactions` in `api/openapi.yaml`).
+- Headless table: TanStack Table knows columns and order, we write the HTML. With `manualSorting` it doesn't sort,
+  because the browser has only one page (`TransactionRows.tsx`).
+- URL as state: `list-params.ts` turns the address into filters and back. It treats the address as untrusted input.
+- Placeholder data: the old page stays until the new one arrives (`keepPreviousData`), and the next page is loaded ahead.
+- Debouncing: a request goes out only after 300 ms without a key press (`useDebouncedValue.ts`).
+- `flushSync`: React renders at once instead of when it suits. Needed where the next click builds on the result.
+
+**Decisions and trade-offs:** [ADR 0017](adr/0017-search-transactions-with-post.md).
+
+**Gotchas hit**
+- "The log doesn't contain the text" was true from the start, because there was no log. The test now first finds a marker
+  it put in a URL itself. A test for something's absence needs proof that it would see it.
+- Caddy logs errors separately, with the whole request. Filtering only the access log would have leaked the sign-in's
+  code whenever the app was down. The filter is now on the logger that both use.
+- Playwright's `getByLabel('Note')` also finds "Search notes", so a test filled in the wrong field while the page was
+  still changing. Use `exact: true` once a name is part of another one.
+- Two deliberate bugs survived the first tests, because a second safeguard hid them. Test what the user sees, not only
+  which requests were sent.
+
+**Official docs**
+- [TanStack Table — Sorting](https://tanstack.com/table/latest/docs/guide/sorting)
+- [TanStack Query — Paginated queries](https://tanstack.com/query/latest/docs/framework/react/guides/paginated-queries)
+- [Caddy — log directive](https://caddyserver.com/docs/caddyfile/directives/log)
+- [MDN — aria-sort](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-sort)
+
+**Explore further**
+- Pages are found by counting (`OFFSET`). Open page 1, add a transaction in another tab, then go to page 2: which
+  transaction do you see twice? How would "everything after this date and id" (keyset pagination) avoid that, and what
+  would the page numbers become?

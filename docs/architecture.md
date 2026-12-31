@@ -104,7 +104,7 @@ frontend/src/
 `Problem`, `FieldError`, `Kind` (`income|expense`), `CurrencyCode` (pattern `^[A-Z]{3}$`),
 `LocalDate` (format `date`), `AmountMinor` (int64, 1…10000000000000), `MoneyTotal` (string, pattern
 `^-?[0-9]+$`), `Category`, `CategoryCreate`, `CategoryPatch`, `Transaction`, `TransactionCreate`,
-`TransactionPatch`, `TransactionPage`, `Settings`, `Me`, `PeriodTotals`, `CategoryTotal`, `MonthlyTotal`,
+`TransactionPatch`, `TransactionFilter`, `TransactionQuery`, `TransactionPage`, `Settings`, `Me`, `PeriodTotals`, `CategoryTotal`, `MonthlyTotal`,
 `ImportJob`, `ImportCommit`, `ExportFile` (v1); headers `ETag`, `If-Match`, `Idempotency-Key`,
 `Retry-After`, `X-Request-Id`.
 
@@ -127,7 +127,7 @@ frontend/src/
 | `POST /api/v1/categories/{id}/restore` | session + CSRF | Undo delete |
 | `POST /api/v1/categories/{id}/reassign` | session + CSRF | `{ targetId }` moves its transactions (same kind) → `{ movedTransactions }` |
 | `PUT /api/v1/categories/order` | session + CSRF | `{ kind, ids[] }` full order for a kind (204) |
-| `GET /api/v1/transactions` | session | Query: `kind`, `categoryId`*, `dateFrom`, `dateTo`, `q`, `sort`, `page`, `size` |
+| `POST /api/v1/transactions/search` | session + CSRF | Body: `filter` (`kind`, `categoryIds`, `dateFrom`, `dateTo`, `text`), `sort`, `page`, `size`; changes nothing. A `POST`, so the text is never in a URL (ADR 0017) |
 | `POST /api/v1/transactions` | session + CSRF (+ Idempotency-Key) | Create (201) |
 | `GET /api/v1/transactions/{id}` | session | One transaction + `ETag` |
 | `PATCH /api/v1/transactions/{id}` | session + CSRF + If-Match | Merge-patch |

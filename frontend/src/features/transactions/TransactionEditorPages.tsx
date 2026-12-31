@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { useSettings, type Settings } from '@/api/account';
 import { useCategories, type Category } from '@/api/categories';
@@ -27,7 +27,13 @@ import { cn } from '@/lib/utils';
 import { toFormValues } from './transaction-form';
 import { TransactionForm } from './TransactionForm';
 
-const LIST = '/transactions';
+/** The list this page was opened from, with its filters; otherwise the whole list. */
+function useList() {
+  const state: unknown = useLocation().state;
+  const search =
+    typeof state === 'object' && state && 'listSearch' in state ? state.listSearch : undefined;
+  return { pathname: '/transactions', search: typeof search === 'string' ? search : '' };
+}
 
 /** The mutation keeps its error, and the form shows it from there. */
 const shownInTheForm = () => undefined;
@@ -45,7 +51,7 @@ function ErrorAlert({ error }: { error: unknown }) {
 function CancelLink() {
   const { t } = useTranslation();
   return (
-    <Link to={LIST} className={cn(buttonVariants({ variant: 'outline' }))}>
+    <Link to={useList()} className={cn(buttonVariants({ variant: 'outline' }))}>
       {t('common.cancel')}
     </Link>
   );
@@ -55,9 +61,10 @@ function CancelLink() {
 function useFinish() {
   const toast = useToast();
   const navigate = useNavigate();
+  const list = useList();
   return (message: string, action?: { label: string; onClick: () => void }) => {
     toast({ message, takeFocus: true, ...(action ? { action } : {}) });
-    void navigate(LIST);
+    void navigate(list);
   };
 }
 

@@ -1,6 +1,6 @@
 import { http, HttpResponse, type RequestHandler } from 'msw';
 
-import type { Transaction, TransactionDraft } from '@/api/transactions';
+import type { Transaction, TransactionDraft, TransactionQuery } from '@/api/transactions';
 
 import { problem } from './handlers';
 
@@ -17,6 +17,10 @@ export class FakeTransactions {
   readonly requests: string[] = [];
   /** `Idempotency-Key` of each creation. */
   readonly keys: (string | null)[] = [];
+  /** Every search, also those for the page after the one shown. */
+  readonly queries: TransactionQuery[] = [];
+  /** Runs before a search is answered, for example to delay it. */
+  beforeSearch: ((query: TransactionQuery) => Promise<unknown>) | undefined;
   /** The latest first. */
   readonly items: Stored[] = [];
   readonly handlers: RequestHandler[];
@@ -64,6 +68,34 @@ export class FakeTransactions {
     return failure;
   }
 
+  /** Sorts by date and amount only, which is enough to tell whether the UI asks for it. */
+  #search({ filter, sort, page, size }: TransactionQuery) {
+    const { kind, categoryIds, dateFrom, dateTo, text } = filter;
+    const found = this.items.filter(
+      (item) =>
+        !item.deleted &&
+        (!kind || item.kind === kind) &&
+        (!categoryIds?.length || categoryIds.includes(item.categoryId)) &&
+        (!dateFrom || item.date >= dateFrom) &&
+        (!dateTo || item.date <= dateTo) &&
+        (!text || item.note.toLowerCase().includes(text.toLowerCase())),
+    );
+    const sign = sort.endsWith(',desc') ? -1 : 1;
+    if (sort.startsWith('amount')) {
+      found.sort((a, b) => sign * (a.amountMinor - b.amountMinor));
+    } else if (sort.startsWith('date')) {
+      found.sort((a, b) => sign * a.date.localeCompare(b.date));
+    }
+    return HttpResponse.json({
+      items: found
+        .slice(page * size, (page + 1) * size)
+        .map(({ version: _v, deleted: _d, ...item }) => item),
+      page,
+      size,
+      totalItems: found.length,
+    });
+  }
+
   #createHandlers(): RequestHandler[] {
     const find = (id: unknown) => this.items.find((item) => item.id === id && !item.deleted);
     const change = (request: Request, id: unknown, apply: (item: Stored) => Response) => {
@@ -78,14 +110,11 @@ export class FakeTransactions {
       return apply(item);
     };
     return [
-      http.get(URL, () => {
-        const active = this.items.filter(({ deleted }) => !deleted);
-        return HttpResponse.json({
-          items: active.slice(0, 50).map(({ version: _v, deleted: _d, ...item }) => item),
-          page: 0,
-          size: 50,
-          totalItems: active.length,
-        });
+      http.post(`${URL}/search`, async ({ request }) => {
+        const query = (await request.json()) as TransactionQuery;
+        this.queries.push(query);
+        await this.beforeSearch?.(query);
+        return this.#search(query);
       }),
       http.post(URL, async ({ request }) => {
         const draft = (await request.json()) as TransactionDraft;

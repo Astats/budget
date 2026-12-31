@@ -675,6 +675,8 @@ same stored response or 409 `idempotency-in-progress`), BOLA rows; a patch never
 sends `"note": null` explicitly (IWA-2 regression).
 
 #### Step 1.6 — Transaction queries
+> Changed in Step 2.4: the same query is now `POST /transactions/search`, `q` is `filter.text` (ADR 0017).
+
 **Tasks:** `GET /transactions` with `kind`, `categoryId` (repeatable), `dateFrom`, `dateTo`, `q`,
 `sort` (allow-list, e.g. `date,desc`), `page`, `size` → `{ items, page, size, totalItems }`. Implemented
 with a JPA Specification or `JdbcClient` (the agent picks per readability and records it); `ILIKE` with
@@ -1165,7 +1167,12 @@ repo and CI.
   desktop and phone) against an isolated Compose stack. Twelve deliberate bugs, among them a new idempotency key per
   click and decimals from `Intl`, each make a test fail. Initial JS is 199 KB gzip (budget in 2.6: 250). The list shows
   the latest 50 until 2.4; J2 and J3 check the list, and the dashboard's totals from 2.5. ADR 0016.
-- [ ] 2.4 Transaction list: sorting, filtering, pagination
+- [x] 2.4 Transaction list: sorting, filtering, pagination — 2026-12-31 — @tanstack/react-table 9.3.7 (not the latest:
+  7-day rule by hand). Contract change: `POST /transactions/search` replaces `GET /transactions` (SEC-W04, ADR 0017).
+  Caddy got an access log, without headers and sign-in queries; checked with the app stopped too. 151 unit + 417
+  integration tests, 320 frontend tests, 31 E2E tests (J5, J8, SEC-W04 new; the new ones also on the phone project)
+  against an isolated Compose stack. Ten deliberate bugs each make a test fail. Initial JS is 213 KB gzip (budget in
+  2.6: 250).
 - [ ] 2.5 Dashboard
 - [ ] 2.6 PWA shell and production build
 - [ ] 🏁 M1 tagged `v0.1.0`
@@ -1209,6 +1216,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2026-12-31 — ADR 0017: `POST /transactions/search` replaces `GET /transactions`, because the search text must not be in
+  a URL (SEC-W04); the list's other state is only in the address; Caddy writes an access log.
 - 2026-12-31 — ADR 0016: a currency's decimals come from our own table, as in Java, not from `Intl`; one idempotency key
   per content; messages with "Undo" have no time limit.
 - 2026-12-31 — ADR 0015: category dialogs fetch the version when they open; moves show at once and are sent in
@@ -1250,6 +1259,8 @@ repo and CI.
   (`useRefreshAfterChange`, `useDeleteCategory`).
 - Step 2.5: should the client send its current month to `/reports/monthly`? The server uses UTC, which is up to
   14 hours off (ADR 0013).
+- Steps 6.4, 6.5: the logs of the load balancer and CloudFront must leave out query strings on sign-in paths, as Caddy's
+  does (ADR 0017).
 - Step 3.2 / 3.3: exempt uploads from the 64 KB body limit.
 - Phase 2: list items carry no version, so the SPA needs a `GET` before each change. If that hurts, add
   `version` to the list schemas.

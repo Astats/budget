@@ -188,7 +188,7 @@ correctness; the user-isolation row in the BOLA matrix (§6.1 SEC-A01). Specific
 - **Transactions:** merge-patch semantics (absent ≠ null); kind change requires a category of the new kind
   in the same patch; restore of a non-deleted row is a no-op 200.
 - **Queries:** every filter alone and combined; every sort key both directions with tie-breaker
-  stability; `q` with `%`, `_`, `\`, quotes, SQL fragments, emoji; page beyond the end → empty items,
+  stability; search text with `%`, `_`, `\`, quotes, SQL fragments, emoji; page beyond the end → empty items,
   correct total.
 - **Reports:** equal to an independent `BigInteger` model for random ledgers (jqwik, 200 tries);
   deleted rows excluded; per-currency separation; month buckets correct across year boundaries.

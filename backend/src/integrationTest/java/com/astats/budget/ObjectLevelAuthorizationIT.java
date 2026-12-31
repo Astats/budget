@@ -65,7 +65,13 @@ class ObjectLevelAuthorizationIT {
                         "{\"kind\":\"expense\",\"ids\":[$all]}",
                         422),
                 // An unknown category matches nothing.
-                new Attempt("listTransactions", HttpMethod.GET, "transactions?categoryId=$housing", null, null, 200),
+                new Attempt(
+                        "searchTransactions",
+                        HttpMethod.POST,
+                        "transactions/search",
+                        null,
+                        "{\"filter\":{\"categoryIds\":[\"$housing\"]}}",
+                        200),
                 new Attempt("createTransaction", HttpMethod.POST, "transactions", null, transaction("$food"), 404),
                 new Attempt("getTransaction", HttpMethod.GET, "transactions/$rent", null, null, 404),
                 new Attempt(

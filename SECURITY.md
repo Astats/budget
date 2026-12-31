@@ -57,7 +57,7 @@ Expect an acknowledgement within 7 days. This is a personal learning project wit
 | T6 | T | Mass assignment / over-posting | Generated DTOs with writable fields only; unknown properties rejected | SEC-A07 |
 | T7 | D | Resource exhaustion (huge bodies, CSVs, pages, slow queries, request floods) | Request bodies ≤ 64 KB, size/row/field limits, page cap, statement timeout, Bucket4j per user (in memory, per instance), WAF rate rule per IP, ECS/HPA autoscaling caps | SEC-A06, A08, C08 |
 | T8 | S | OIDC flow attacks (code interception, CSRF on login, token substitution) | Authorization Code + PKCE S256, `state`, `nonce`, full ID-token validation (iss/aud/exp/signature), exact redirect URIs registered at the IdP; redirects built from configuration, never from `Host` | SEC-A13 |
-| T9 | I | Sensitive data in logs, traces or URLs | Redaction tests; search term only in bodies; no query strings logged on auth paths; trace attributes exclude bodies | SEC-A09, W04 |
+| T9 | I | Sensitive data in logs, traces or URLs | Redaction tests; search term only in bodies (ADR 0017); Caddy's access log has no headers, and no query strings on auth paths; trace attributes exclude bodies | SEC-A09, W04 |
 | T10 | I | Information disclosure via errors | `ProblemDetail` with generic messages and codes; no stack traces/SQL | SEC-A10 |
 | T11 | T | CSV formula injection when exported files are opened in spreadsheets | Prefix escaping (bijective) on export | SEC-W10 |
 | T12 | T/D | Malicious import/restore files | Streaming parse with limits, full validation before write, single transaction, content sniffing | SEC-W11, SEC-A15, §4.5 |

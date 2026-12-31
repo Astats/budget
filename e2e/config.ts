@@ -16,3 +16,5 @@ export const BASE_URL = process.env.E2E_BASE_URL ?? 'https://localhost:8443';
 export const IDP_ORIGIN = 'http://keycloak.localhost:8180';
 /** The same Keycloak for Node, which can't resolve *.localhost names on every system. */
 export const IDP_ADMIN_URL = 'http://127.0.0.1:8180';
+/** Whose container logs the tests read. */
+export const COMPOSE_PROJECT = process.env.E2E_COMPOSE_PROJECT ?? 'budget';

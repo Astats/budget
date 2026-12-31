@@ -1,6 +1,8 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { RouterProvider, type createBrowserRouter } from 'react-router';
+import type { createBrowserRouter } from 'react-router';
+// Not the one from 'react-router', which ignores `flushSync`.
+import { RouterProvider } from 'react-router/dom';
 
 import { clearCacheOnSignOut } from '@/api/account';
 import { reloadWhenRestored } from '@/lib/navigation';

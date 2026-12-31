@@ -164,7 +164,7 @@ pnpm test:e2e                                         # Chromium; test:a11y and 
 Tests that change settings or delete an account create their own Keycloak user, so the data of `alice` and
 `bob` stays as it is. Every test also fails on console errors, CSP violations, requests to other origins and
 unexpected browser storage or cookies (`e2e/fixtures/guard.ts`). `E2E_BASE_URL` points the tests at another
-address. A failed local run keeps a trace in `e2e/test-results`; it contains session cookies, so don't share it.
+address, `E2E_COMPOSE_PROJECT` (default `budget`) at the Compose project whose logs they read. A failed local run keeps a trace in `e2e/test-results`; it contains session cookies, so don't share it.
 
 ## Continuous integration (`.github/workflows/`)
 

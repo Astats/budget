@@ -1,5 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import {
+  keepPreviousData,
+  noop,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 
 import { api } from './client';
 import { CATEGORIES_KEY, TRANSACTIONS_KEY } from './query-keys';
@@ -7,6 +14,9 @@ import type { components } from './schema';
 
 export type Transaction = components['schemas']['Transaction'];
 export type TransactionDraft = Omit<Transaction, 'id'>;
+export type TransactionSort = components['schemas']['TransactionSort'];
+/** All of it given: the page needs to know what it shows. */
+export type TransactionQuery = Required<components['schemas']['TransactionQuery']>;
 
 /** A transaction with the version the server wants back in `If-Match`. */
 export interface VersionedTransaction {
@@ -14,16 +24,34 @@ export interface VersionedTransaction {
   etag: string;
 }
 
-/** The first page in the server's default order: the latest first. */
-export function useLatestTransactions() {
-  return useQuery({
-    queryKey: [...TRANSACTIONS_KEY, 'latest'],
+const pageOptions = (query: TransactionQuery) =>
+  queryOptions({
+    queryKey: [...TRANSACTIONS_KEY, 'search', query],
+    // A POST that changes nothing: the search text must not be in a URL (ADR 0017).
     queryFn: async ({ signal }) => {
-      const { data } = await api.GET('/api/v1/transactions', { signal });
-      if (!data) throw new Error('GET /transactions returned no body');
+      const { data } = await api.POST('/api/v1/transactions/search', { body: query, signal });
+      if (!data) throw new Error('POST /transactions/search returned no body');
       return data;
     },
   });
+
+/**
+ * One page of the list. Until another one has arrived, the last one stays (`isPlaceholderData`).
+ * Loads the next page ahead, so pass the same object as long as the query is the same.
+ */
+export function useTransactionPage(query: TransactionQuery) {
+  const queryClient = useQueryClient();
+  const result = useQuery({ ...pageOptions(query), placeholderData: keepPreviousData });
+  const { data, dataUpdatedAt, isPlaceholderData } = result;
+  const hasNext =
+    data !== undefined && !isPlaceholderData && (query.page + 1) * query.size < data.totalItems;
+  useEffect(() => {
+    if (!hasNext) return;
+    // A failure doesn't matter yet: turning the page asks again.
+    queryClient.query(pageOptions({ ...query, page: query.page + 1 })).catch(noop);
+    // `dataUpdatedAt`: after a change, the page loaded ahead is outdated too.
+  }, [hasNext, dataUpdatedAt, query, queryClient]);
+  return result;
 }
 
 /** One transaction with its version, to change it. Never cached: an old version is of no use. */
