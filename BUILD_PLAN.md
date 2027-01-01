@@ -1230,7 +1230,9 @@ repo and CI.
   52 E2E tests (J10, J11, J16, SEC-W11 new) against an isolated Compose stack. 10,000 rows are checked, imported and checked
   again as duplicates in less than 10 s (N8). E2E ran in Chromium only (import also on the phone project): Firefox and
   WebKit are not installed here. ADR 0021.
-- [ ] 3.3 Account export and restore (JSON)
+- [x] 3.3 Account export and restore (JSON) — 2027-01-01 — no new dependencies. 265 unit, 579 integration, 391 frontend and
+  53 E2E tests (J12 new; Chromium only) against an isolated Compose stack. 48,000 transactions (14 MB) are restored in
+  3.5 s through Caddy. The review found that a merge depended on the order of the categories in the file; fixed. ADR 0022.
 - [ ] 🏁 M2 tagged `v0.2.0`
 
 ### Phase 4 — Production readiness
@@ -1266,6 +1268,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2027-01-01 — ADR 0022: the export is one `REPEATABLE READ` snapshot; a restore reads and checks the file entry by entry
+  before its only transaction; merge rules for category names; API tag `backup`, implemented by `transfer`.
 - 2026-12-31 — Owner decision: rows with an `id` that the user doesn't have are compared by their values too (§4.4). So a
   file from another account or IWA-2 isn't imported twice unnoticed.
 - 2026-12-31 — Owner decision: the CSV import also accepts exports of the Monefy app (F5, §4.4.1, Step 3.2, J16).
@@ -1333,7 +1337,10 @@ repo and CI.
   security headers needs a new build of the SPA to reach browsers with the service worker (ADR 0019).
 - Steps 6.4, 6.5: the logs of the load balancer and CloudFront must leave out query strings on sign-in paths, as Caddy's
   does (ADR 0017).
-- Step 3.3: exempt the restore from the 64 KB body limit.
+- 🧑 Owner: a restore with `replace` keeps the old rows as deleted ones, and exports contain those. So replacing an account
+  with its own fresh export doubles its rows each time: 5,000 transactions pass the 20 MB that can be restored after 4
+  rounds, 13 categories the limit of 5,000 after 9 (ADR 0022). Delete rows for good some time after they were deleted
+  (recommended), leave them out of exports, or raise the limits?
 - Phase 2: list items carry no version, so the SPA needs a `GET` before each change. If that hurts, add
   `version` to the list schemas.
 - 🧑 Owner: drop the trigram index on `note`? Under RLS the app can't use it (ADR 0008). Search takes 5 ms for

@@ -310,6 +310,36 @@
       }
     }
   },
+  "backup": {
+    "title": "Backup",
+    "text": "Save your whole account as a file: settings, categories and transactions, also deleted ones. The file is not encrypted, so keep it in a safe place.",
+    "download": "Download backup",
+    "downloaded": "Backup created. Your browser saves the file.",
+    "restoreTitle": "Restore a backup",
+    "restoreText": "The whole file is checked first. If something is wrong with it, nothing changes.",
+    "file": "Backup file",
+    "mode": "What happens to your current data",
+    "modes": {
+      "merge": "Keep it and add the backup",
+      "replace": "Replace it with the backup"
+    },
+    "modeHints": {
+      "merge": "If both have the same transaction or category, the newer version stays. Your settings do not change. Use this with backups of this account: merging one of another account twice adds its transactions twice.",
+      "replace": "Deletes your current transactions and categories, then adds those of the backup. Your settings change too."
+    },
+    "replaceWarning": "Everything you have now is replaced. To be able to go back, download it first.",
+    "downloadFirst": "Download current data",
+    "confirm": "Type {{word}} to confirm",
+    "submit": {
+      "merge": "Restore",
+      "replace": "Replace my data"
+    },
+    "restoring": "Restoring… This can take a moment.",
+    "restored": "Backup restored. Transactions: {{addedTransactions}} added, {{updatedTransactions}} updated. Categories: {{addedCategories}} added, {{updatedCategories}} updated.",
+    "tooLarge": "The file is larger than 20 MB.",
+    "notABackup": "This is not a backup file, or a part of it is missing.",
+    "wrongValue": "This is not a backup file, or it was changed: the value “{{field}}” is not valid."
+  },
   "settings": {
     "title": "Settings",
     "general": "General",
@@ -354,6 +384,9 @@
       "csv-missing-columns": "The first row must have the columns date, kind, amount, currency and category, or those of a Monefy export.",
       "csv-no-rows": "The file has columns but no rows.",
       "csv-too-many-rows": "The file has more than 50,000 rows. Split it into smaller ones.",
+      "export-version-unsupported": "A newer version of the app made this file. Reload the page and try again.",
+      "export-too-large": "This backup has more than 5,000 categories, deleted ones included. That is too many to restore.",
+      "export-inconsistent": "The parts of this file do not fit together. It was probably changed after the download.",
       "import-already-committed": "This file was already imported. Check your transactions."
     },
     "fields": {

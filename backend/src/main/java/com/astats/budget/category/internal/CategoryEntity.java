@@ -1,5 +1,6 @@
 package com.astats.budget.category.internal;
 
+import com.astats.budget.category.CategoryBackup;
 import com.astats.budget.shared.Kind;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -55,6 +56,20 @@ class CategoryEntity {
         this.updatedAt = now;
     }
 
+    /** A restored category, as it was but with a new id. */
+    CategoryEntity(UUID id, CategoryBackup.Stored stored) {
+        this(
+                id,
+                stored.kind(),
+                stored.name(),
+                stored.color(),
+                stored.icon().key(),
+                stored.sortOrder(),
+                stored.createdAt());
+        this.updatedAt = stored.updatedAt();
+        this.deletedAt = stored.deletedAt();
+    }
+
     UUID id() {
         return id;
     }
@@ -104,6 +119,16 @@ class CategoryEntity {
         this.color = newColor;
         this.icon = newIcon;
         this.updatedAt = now;
+    }
+
+    /** Takes over another version of this category, perhaps with another name. */
+    void replaceWith(CategoryBackup.Stored other, String newName) {
+        this.name = newName;
+        this.color = other.color();
+        this.icon = other.icon().key();
+        this.sortOrder = other.sortOrder();
+        this.updatedAt = other.updatedAt();
+        this.deletedAt = other.deletedAt();
     }
 
     /** Leaves the version alone if the position is the same. */

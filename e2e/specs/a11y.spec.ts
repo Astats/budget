@@ -1,6 +1,7 @@
 import { expectAccessible } from '../fixtures/axe.ts';
 import { createTransactions } from '../fixtures/api.ts';
 import { expect, test } from '../fixtures/test.ts';
+import { BackupCard } from '../pages/BackupCard.ts';
 import { DashboardPage } from '../pages/DashboardPage.ts';
 import { fixture, ImportPage } from '../pages/ImportPage.ts';
 import { TransactionsPage } from '../pages/TransactionsPage.ts';
@@ -163,6 +164,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.getByRole('link', { name: 'Import / Export' }).click();
         await expect(page.getByRole('button', { name: 'Export all' })).toBeVisible();
         await expectAccessible(page, 'import and export');
+        await new BackupCard(page).choose(
+          { name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from('{}') },
+          'replace',
+        );
+        await expect(page.getByLabel('Type REPLACE to confirm')).toBeVisible();
+        await expectAccessible(page, 'replace the data with a backup');
         await page.getByRole('link', { name: 'Settings' }).click();
         await expect(page.getByLabel('Base currency')).toBeVisible();
         await expectAccessible(page, 'settings');

@@ -20,3 +20,12 @@ export async function enableUploads(): Promise<void> {
     },
   );
 }
+
+/**
+ * A file that the app can send as a whole body. Vitest translates it for Node's `fetch`, but looks for the content
+ * where older versions of jsdom had it: under a symbol that it no longer finds, so under the name "undefined".
+ */
+export function sendableFile(content: string, name: string, type: string): File {
+  const file = new File([content], name, { type });
+  return Object.assign(file, { undefined: { _bytes: new TextEncoder().encode(content) } });
+}

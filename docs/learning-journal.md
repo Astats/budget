@@ -901,3 +901,44 @@ import it, completely or not at all.
 **Explore further**
 - With three instances, the purge runs three times every 5 minutes. When would that be a problem, and what would you use
   then: a lock in the database (ShedLock), a Kubernetes `CronJob`, or an EventBridge schedule?
+
+## Step 3.3 — Account export and restore (2027-01-01)
+
+**What was built:** a user can download the whole account as one JSON file, and restore such a file: added to the current
+data, or in place of it.
+
+**Concepts used**
+- Isolation level: `REPEATABLE READ` gives all queries of a transaction the same view of the database, as it was at the
+  first query. The default, `READ COMMITTED`, looks again for each query (`AccountExport`).
+- Pull parser: the code asks for the next JSON token, instead of getting a finished object tree. So it can stop at the
+  first invalid entry (`AccountFileReader`).
+- Memory amplification: a small file that becomes large objects. `{},{},{}…` is 3 bytes per entry on the wire and many
+  times that as Java objects.
+- Golden file: a file of version 1 that is kept in the repository (`test-data/export/v1.json`). It must stay restorable,
+  whatever later versions write.
+- Last writer wins: for equal ids, the newer `updatedAt` decides. Simple, but it depends on correct clocks, and one of
+  two changes is lost.
+- Advisory lock: a lock on a number instead of a row. Here it stops other category changes during a restore.
+
+**Decisions and trade-offs:** [ADR 0022](adr/0022-account-export-and-restore.md).
+
+**Gotchas hit**
+- "Equal names" isn't the same in Java and PostgreSQL. The file's names are compared by the database, whose unique index
+  decides in the end.
+- Merging two lists by id is easy. The names are the hard part: they are unique too, and a rename can take the name of a
+  category that only the other side has.
+- The first merge went through the file from top to bottom, and its result depended on the order. The review found it: first
+  decide the final state, then write it. Two categories that swap names need a step in between, because the unique index
+  looks at every statement.
+- If a server refuses an upload without reading it, the browser often shows a broken connection and not the 413. Tomcat
+  reads up to `max-swallow-size` and throws it away.
+- A test that removes `REPEATABLE READ` must fail. Ours did; without trying, we wouldn't know that it tests anything.
+
+**Official docs**
+- [PostgreSQL — Transaction isolation](https://www.postgresql.org/docs/18/transaction-iso.html)
+- [PostgreSQL — Advisory locks](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS)
+- [Tomcat — HTTP connector (`maxSwallowSize`)](https://tomcat.apache.org/tomcat-11.0-doc/config/http.html)
+
+**Explore further**
+- A file of version 2 has a new field for transactions. What must the reader do with files of version 1, and why is it
+  useful that version 1 refuses a file of version 2, instead of ignoring the field it doesn't know?

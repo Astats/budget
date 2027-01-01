@@ -10,18 +10,18 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
-/** An answer that is a CSV file, sent while it is written (ADR 0020). */
-final class CsvDownload {
+/** An answer that is a file, sent while it is written (ADR 0020). */
+final class Download {
 
-    private static final MediaType CSV = new MediaType("text", "csv", StandardCharsets.UTF_8);
+    static final MediaType CSV = new MediaType("text", "csv", StandardCharsets.UTF_8);
 
-    private CsvDownload() {}
+    private Download() {}
 
     /** @param fileName must not contain anything from the user */
-    static ResponseEntity<StreamingResponseBody> of(String fileName, StreamingResponseBody content) {
+    static ResponseEntity<StreamingResponseBody> of(MediaType type, String fileName, StreamingResponseBody content) {
         HttpServletResponse response = currentResponse();
         return ResponseEntity.ok()
-                .contentType(CSV)
+                .contentType(type)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
                 .body(out -> {
                     // Begins the response, and with it Spring Session saves the session. That must not happen

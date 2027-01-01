@@ -63,7 +63,7 @@ class ImportController implements ImportsApi {
     public ResponseEntity<StreamingResponseBody> exportImportErrors(UUID importId) {
         imports.requireExists(importId);
         String fileName = "budget-import-errors-" + LocalDate.now(clock) + ".csv";
-        return CsvDownload.of(fileName, out -> errors.write(importId, out));
+        return Download.of(Download.CSV, fileName, out -> errors.write(importId, out));
     }
 
     @Override

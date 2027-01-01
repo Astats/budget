@@ -2,6 +2,7 @@ package com.astats.budget.shared.web;
 
 import com.astats.budget.shared.ConflictException;
 import com.astats.budget.shared.DomainException;
+import com.astats.budget.shared.InvalidValueException;
 import com.astats.budget.shared.NotFoundException;
 import com.astats.budget.shared.PreconditionFailedException;
 import com.astats.budget.shared.PreconditionRequiredException;
@@ -84,6 +85,7 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(DomainException.class)
     ResponseEntity<ProblemDetail> handleDomain(DomainException ex, HttpServletRequest request) {
         HttpStatus status = switch (ex) {
+            case InvalidValueException e -> HttpStatus.BAD_REQUEST;
             case NotFoundException e -> HttpStatus.NOT_FOUND;
             case ConflictException e -> HttpStatus.CONFLICT;
             case PreconditionFailedException e -> HttpStatus.PRECONDITION_FAILED;
@@ -91,7 +93,11 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
             case UnprocessableEntityException e -> HttpStatus.UNPROCESSABLE_CONTENT;
         };
         log.debug("{} {}", status.value(), ex.code());
-        return ResponseEntity.status(status).body(Problems.problem(status, ex.code(), request));
+        ProblemDetail problem = Problems.problem(status, ex.code(), request);
+        if (ex instanceof InvalidValueException invalid) {
+            problem.setProperty("errors", List.of(fieldError(invalid.field(), invalid.fieldCode())));
+        }
+        return ResponseEntity.status(status).body(problem);
     }
 
     /** Two requests changed the same version at once: the loser gets the same answer as a stale If-Match. */

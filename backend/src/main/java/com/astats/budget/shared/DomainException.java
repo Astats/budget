@@ -6,7 +6,8 @@ package com.astats.budget.shared;
  * kebab-case code. The message stays in the server log; clients never see it.
  */
 public abstract sealed class DomainException extends RuntimeException
-        permits NotFoundException,
+        permits InvalidValueException,
+                NotFoundException,
                 ConflictException,
                 PreconditionFailedException,
                 PreconditionRequiredException,

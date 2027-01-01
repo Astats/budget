@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
+import { AccountBackup } from './AccountBackup';
 import { CsvImport } from './CsvImport';
 import { ExportButton } from './ExportButton';
 
@@ -26,6 +27,7 @@ export function ImportExportPage() {
           </CardContent>
         </Card>
         <CsvImport />
+        <AccountBackup />
       </div>
     </>
   );

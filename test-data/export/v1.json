@@ -1,0 +1,75 @@
+{
+  "format": "budget-cloud-export",
+  "version": 1,
+  "exportedAt": "2027-01-01T10:15:30.123456Z",
+  "settings": { "baseCurrency": "JPY", "locale": "de-DE", "theme": "dark" },
+  "categories": [
+    {
+      "id": "01980000-0000-7000-8000-000000000001",
+      "kind": "expense",
+      "name": "Food",
+      "color": "#ea580c",
+      "icon": "utensils",
+      "sortOrder": 0,
+      "createdAt": "2026-01-01T08:00:00Z",
+      "updatedAt": "2026-01-01T08:00:00Z"
+    },
+    {
+      "id": "01980000-0000-7000-8000-000000000002",
+      "kind": "income",
+      "name": "Algas un prēmijas 🎉",
+      "color": "#16A34A",
+      "icon": "briefcase",
+      "sortOrder": 3,
+      "createdAt": "2026-01-01T08:00:00Z",
+      "updatedAt": "2026-02-03T04:05:06.789012Z"
+    },
+    {
+      "id": "01980000-0000-7000-8000-000000000003",
+      "kind": "expense",
+      "name": "food",
+      "color": "#64748b",
+      "icon": "tag",
+      "sortOrder": 1,
+      "createdAt": "2026-01-02T08:00:00Z",
+      "updatedAt": "2026-01-05T08:00:00Z",
+      "deletedAt": "2026-01-05T08:00:00Z"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "01980000-0000-7000-9000-000000000001",
+      "kind": "expense",
+      "amountMinor": 1250,
+      "currency": "EUR",
+      "categoryId": "01980000-0000-7000-8000-000000000001",
+      "date": "2026-03-01",
+      "note": "=1+1; \"quoted\", <b>\n\tsecond line",
+      "createdAt": "2026-03-01T12:00:00Z",
+      "updatedAt": "2026-03-02T12:00:00.5Z"
+    },
+    {
+      "id": "01980000-0000-7000-9000-000000000002",
+      "kind": "income",
+      "amountMinor": 10000000000000,
+      "currency": "KWD",
+      "categoryId": "01980000-0000-7000-8000-000000000002",
+      "date": "9999-12-31",
+      "note": "",
+      "createdAt": "2026-03-01T12:00:00Z",
+      "updatedAt": "2026-03-01T12:00:00Z"
+    },
+    {
+      "id": "01980000-0000-7000-9000-000000000003",
+      "kind": "expense",
+      "amountMinor": 1,
+      "currency": "JPY",
+      "categoryId": "01980000-0000-7000-8000-000000000003",
+      "date": "0001-01-01",
+      "note": "deleted",
+      "createdAt": "2026-03-01T12:00:00Z",
+      "updatedAt": "2026-03-04T12:00:00Z",
+      "deletedAt": "2026-03-04T12:00:00Z"
+    }
+  ]
+}
