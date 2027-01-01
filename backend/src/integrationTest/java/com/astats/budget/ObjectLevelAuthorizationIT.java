@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.astats.budget.TestSessions.Browser;
 import com.astats.budget.TestSessions.Reply;
 import com.astats.budget.contract.OpenApiOperations;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -30,7 +31,7 @@ class ObjectLevelAuthorizationIT {
     /**
      * A request with ids of the victim: the categories {@code $food}, {@code $housing} (active) and {@code $deleted}, the
      * transactions {@code $rent} (active) and {@code $undone} (deleted). The sender's own are {@code $own}
-     * (category) and {@code $mine} (transaction).
+     * (category) and {@code $mine} (transaction). {@code $import} is an uploaded file of the victim.
      */
     private record Attempt(String operation, HttpMethod method, String path, String ifMatch, String json, int status) {
 
@@ -91,7 +92,17 @@ class ObjectLevelAuthorizationIT {
                         "{\"categoryId\":\"$food\"}",
                         404),
                 new Attempt("deleteTransaction", HttpMethod.DELETE, "transactions/$rent", "\"0\"", null, 404),
-                new Attempt("restoreTransaction", HttpMethod.POST, "transactions/$undone/restore", null, null, 404));
+                new Attempt("restoreTransaction", HttpMethod.POST, "transactions/$undone/restore", null, null, 404),
+                new Attempt("getImport", HttpMethod.GET, "imports/$import", null, null, 404),
+                new Attempt("deleteImport", HttpMethod.DELETE, "imports/$import", null, null, 404),
+                new Attempt("exportImportErrors", HttpMethod.GET, "imports/$import/errors.csv", null, null, 404),
+                new Attempt(
+                        "commitImport",
+                        HttpMethod.POST,
+                        "imports/$import/commit",
+                        null,
+                        "{\"skipDuplicates\":true,\"createMissingCategories\":true}",
+                        404));
     }
 
     private static String transaction(String categoryId) {
@@ -123,6 +134,12 @@ class ObjectLevelAuthorizationIT {
                 alice.userId(),
                 () -> jdbc.sql("UPDATE categories SET deleted_at = now() WHERE name = 'Shopping'")
                         .update());
+        alice.upload("/api/v1/imports", "march.csv", """
+                        date,kind,amount,currency,category
+                        2026-03-01,expense,12.50,EUR,Pets
+                        2026-03-02,expense,wrong,EUR,Pets
+                        """.getBytes(StandardCharsets.UTF_8))
+                .expect(201);
         for (Browser user : List.of(alice, bob)) {
             users.as(user.userId(), () -> jdbc.sql("""
                             INSERT INTO transactions
@@ -185,6 +202,7 @@ class ObjectLevelAuthorizationIT {
                 .replace("$rent", transactionOf(alice, "rent"))
                 .replace("$undone", transactionOf(alice, "undone"))
                 .replace("$mine", transactionOf(sender, "rent"))
+                .replace("$import", importOf(alice))
                 .replace("$all", String.join(",", all));
     }
 
@@ -208,9 +226,19 @@ class ObjectLevelAuthorizationIT {
                         .single());
     }
 
+    private String importOf(Browser user) {
+        return users.as(
+                user.userId(),
+                () -> jdbc.sql("SELECT id::text FROM import_jobs")
+                        .query(String.class)
+                        .single());
+    }
+
     private String dataOf(Browser user) {
         return users.as(user.userId(), () -> jdbc.sql("""
                         SELECT (SELECT string_agg(c::text, ';' ORDER BY id) FROM categories c)
-                            || (SELECT string_agg(t::text, ';' ORDER BY id) FROM transactions t)""").query(String.class).single());
+                            || (SELECT string_agg(t::text, ';' ORDER BY id) FROM transactions t)
+                            || (SELECT string_agg(j::text, ';' ORDER BY id) FROM import_jobs j)
+                            || (SELECT string_agg(r::text, ';' ORDER BY row_no) FROM import_rows r)""").query(String.class).single());
     }
 }

@@ -1,0 +1,36 @@
+### Upload a file: checks it and imports nothing
+POST {{host}}/api/v1/imports
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+Content-Type: multipart/form-data; boundary=file
+
+--file
+Content-Disposition: form-data; name="file"; filename="valid-basic.csv"
+Content-Type: text/csv
+
+< ../../test-data/csv/valid-basic.csv
+--file--
+
+> {% client.global.set("import", response.body.id) %}
+
+### Look at it again
+GET {{host}}/api/v1/imports/{{import}}
+Cookie: __Host-SESSION={{session}}
+
+### All errors as a file
+GET {{host}}/api/v1/imports/{{import}}/errors.csv
+Cookie: __Host-SESSION={{session}}
+
+### Import the rows
+POST {{host}}/api/v1/imports/{{import}}/commit
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+Idempotency-Key: {{$random.uuid}}
+Content-Type: application/json
+
+{ "skipDuplicates": true, "createMissingCategories": true }
+
+### Discard it instead
+DELETE {{host}}/api/v1/imports/{{import}}
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}

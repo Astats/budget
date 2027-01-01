@@ -24,7 +24,7 @@
     <!-- The hash is a fingerprint of the user's own request, not a secret: knowing it gives access to
          nothing, so the time its comparison takes doesn't matter. -->
     <Match>
-        <Class name="com.astats.budget.transaction.internal.IdempotencyKeys"/>
+        <Class name="com.astats.budget.shared.idempotency.IdempotencyKeys"/>
         <Bug pattern="UNSAFE_HASH_EQUALS"/>
     </Match>
 </FindBugsFilter>

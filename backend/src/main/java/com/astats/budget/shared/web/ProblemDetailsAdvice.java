@@ -34,6 +34,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.exc.InputCoercionException;
@@ -99,6 +101,14 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
         return handleDomain(new PreconditionFailedException(), request);
     }
 
+    /** A body that claims to be {@code multipart/form-data} but isn't. A file that is too large is a 413 (Spring's base class). */
+    @ExceptionHandler(MultipartException.class)
+    ResponseEntity<ProblemDetail> handleMalformedUpload(MultipartException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        log.debug("{} {}", status.value(), ex.toString());
+        return ResponseEntity.status(status).body(Problems.problem(status, Problems.codeFor(status), request));
+    }
+
     /** Anything unexpected: logged in full, answered with nothing but "internal-error". */
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) throws Exception {
@@ -162,6 +172,7 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
                             .forEach(error -> errors.add(fieldError(parameter, constraintCode(error))));
                 });
             case MissingServletRequestParameterException e -> errors.add(fieldError(e.getParameterName(), "required"));
+            case MissingServletRequestPartException e -> errors.add(fieldError(e.getRequestPartName(), "required"));
             case MissingRequestHeaderException e -> errors.add(fieldError(e.getHeaderName(), "required"));
             case TypeMismatchException e ->
                 errors.add(fieldError(Objects.requireNonNullElse(e.getPropertyName(), ""), "invalid-type"));

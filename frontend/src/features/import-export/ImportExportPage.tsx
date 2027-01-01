@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
+import { CsvImport } from './CsvImport';
 import { ExportButton } from './ExportButton';
 
 const EVERYTHING = {};
@@ -24,6 +25,7 @@ export function ImportExportPage() {
             <ExportButton filter={EVERYTHING} label={t('importExport.exportAll')} />
           </CardContent>
         </Card>
+        <CsvImport />
       </div>
     </>
   );

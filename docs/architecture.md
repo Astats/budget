@@ -26,10 +26,10 @@ origin.
 
 | Module | Responsibility | Published API (root package) | Depends on |
 |---|---|---|---|
-| `shared` | Money types, ids, `Clock`, problem details, request id, tenancy (`CurrentUser`, RLS setting), web/Jackson config | value types, exceptions, `CurrentUser` | — |
+| `shared` | Money types, ids, `Clock`, problem details, request id, tenancy (`CurrentUser`, RLS setting), idempotency keys, web/Jackson config | value types, exceptions, `CurrentUser` | — |
 | `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | event `UserRegistered`, `AuditTrail` | `shared` |
-| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryLookup`, `CategoryUsage` (implemented by `transaction`, ADR 0010) | `shared`, `account` (listens to `UserRegistered` to seed) |
-| `transaction` | Transactions CRUD, queries, idempotency | `TransactionReader`, `TransactionSelection` (the list's filter) | `shared`, `category` (API only) |
+| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryLookup`, `CategoryNames`, `CategoryUsage` (implemented by `transaction`, ADR 0010) | `shared`, `account` (listens to `UserRegistered` to seed) |
+| `transaction` | Transactions CRUD, queries, adding many at once | `TransactionReader`, `TransactionSelection` (the list's filter), `TransactionImport` | `shared`, `category` (API only) |
 | `reporting` | Totals, by-category, monthly (read-only SQL, ADR 0013) | nothing | `shared` (and the `transactions` table) |
 | `transfer` | CSV import/export, JSON export/restore | nothing | `shared`, `account`, `category`, `transaction` (APIs only) |
 
@@ -44,7 +44,7 @@ cascade to everything the user owns. `account` also has a `security` package (si
 ```
 Request → RequestIdFilter (X-Request-Id, MDC) → Spring Session
   → Spring Security (absolute timeout, session user, CSRF, sign-in, authorization)
-  → RateLimitFilter (Bucket4j per user) → RequestBodyLimitFilter (64 KB) → Controller (generated interface; Bean Validation)
+  → RateLimitFilter (Bucket4j per user) → RequestBodyLimitFilter (64 KB; uploads: 5 MB) → Controller (generated interface; Bean Validation)
   → Service (@Transactional) → JPA dialect sets app.user_id for this transaction (ADR 0008)
   → Repository (JPA with @TenantId / JdbcClient) → PostgreSQL (RLS)
   → DTO mapping → ETag header → response   |   exceptions → ProblemDetail advice
@@ -140,7 +140,7 @@ frontend/src/
 | `GET /api/v1/reports/by-category` | session | `dateFrom`, `dateTo`, `kind` (all required) → per category and currency |
 | `GET /api/v1/reports/monthly` | session | `months` (≤ 24, default 12), `currency` (required) → income vs expense per month, up to the current month in UTC |
 | `POST /api/v1/imports` | session + CSRF | Multipart CSV upload (own format or Monefy, detected from the header) → `ImportJob` preview (201) |
-| `GET /api/v1/imports/{id}` | session | Job status and summary |
+| `GET /api/v1/imports/{id}` | session | The preview again, for 30 minutes (ADR 0021) |
 | `GET /api/v1/imports/{id}/errors.csv` | session | Row errors as CSV |
 | `POST /api/v1/imports/{id}/commit` | session + CSRF (+ Idempotency-Key) | `{ skipDuplicates, createMissingCategories }` → result counts |
 | `DELETE /api/v1/imports/{id}` | session + CSRF | Discard a job (204) |

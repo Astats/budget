@@ -1,4 +1,4 @@
-/** Getting data out of the app and into it as files: CSV export (import and JSON follow). */
+/** Getting data out of the app and into it as files: CSV export and import (JSON follows). */
 @NullMarked
 package com.astats.budget.transfer;
 

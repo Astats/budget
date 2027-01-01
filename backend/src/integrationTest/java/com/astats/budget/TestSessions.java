@@ -22,6 +22,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -32,6 +34,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.util.LinkedMultiValueMap;
 
 /** Signs users in without an identity provider: does what the callback does, then stores the session. */
 @TestConfiguration(proxyBeanMethods = false)
@@ -135,6 +138,34 @@ public class TestSessions {
                         .body(json);
             }
             var result = request.exchange().expectBody(String.class).returnResult();
+            return new Reply(
+                    result.getStatus().value(),
+                    result.getResponseHeaders(),
+                    Objects.requireNonNullElse(result.getResponseBody(), ""));
+        }
+
+        /** Sends a file as a browser does, in the field {@code file}. */
+        public Reply upload(String path, String fileName, byte[] content) {
+            return upload(path, fileName, MediaType.valueOf("text/csv"), content);
+        }
+
+        public Reply upload(String path, String fileName, MediaType type, byte[] content) {
+            var file = new ByteArrayResource(content) {
+                @Override
+                public String getFilename() {
+                    return fileName;
+                }
+            };
+            var form = new LinkedMultiValueMap<String, Object>();
+            var headers = new HttpHeaders();
+            headers.setContentType(type);
+            form.add("file", new HttpEntity<>(file, headers));
+            var result = request(HttpMethod.POST, path)
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(form)
+                    .exchange()
+                    .expectBody(String.class)
+                    .returnResult();
             return new Reply(
                     result.getStatus().value(),
                     result.getResponseHeaders(),

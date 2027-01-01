@@ -1,4 +1,4 @@
-/** Transfer: file formats, invisible to other modules. */
+/** Transfer: file formats and staged imports, invisible to other modules. */
 @NullMarked
 package com.astats.budget.transfer.internal;
 

@@ -1,0 +1,12 @@
+﻿date,account,category,amount,currency,converted amount,currency,description
+02/10/2016,Cash,Transport ,-5.6,EUR,-5.6,EUR,Bus ticket
+03/10/2016,Cash,Pārtika,-12.35,EUR,-12.35,EUR,Žāvētas ķiršu ogas 
+03/10/2016,Cash,Pārtika,-12.35,EUR,-12.35,EUR,Žāvētas ķiršu ogas 
+05/10/2016,Card,Gifts,-20,EUR,-20,EUR,
+06/10/2016,Card,Gifts,50,EUR,50,EUR,From grandmother
+10/10/2016,Card,Salary,950.5,EUR,950.5,EUR,"Salary, October"
+31/10/2016,Card,Transport ,-15,USD,-13.64,EUR,Taxi
+01/11/2016,Cash,Food,-3,EUR,-3,EUR,'t was good
+02/11/2016,Card,Food,"-1,234.5",EUR,"-1,234.5",EUR,Party
+03/11/2016,Card,Salary,"2,500",EUR,"2,500",EUR,Bonus
+

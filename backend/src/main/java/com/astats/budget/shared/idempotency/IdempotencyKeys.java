@@ -1,4 +1,4 @@
-package com.astats.budget.transaction.internal;
+package com.astats.budget.shared.idempotency;
 
 import com.astats.budget.shared.ConflictException;
 import com.astats.budget.shared.CurrentUser;
@@ -28,11 +28,9 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
-class IdempotencyKeys {
+public class IdempotencyKeys {
 
     static final Duration LIFETIME = Duration.ofHours(24);
-
-    private static final int CREATED = 201;
 
     /** The SQL state after {@code lock_timeout}. */
     private static final String LOCK_NOT_AVAILABLE = "55P03";
@@ -56,8 +54,9 @@ class IdempotencyKeys {
      *
      * @param operation tells apart requests of different operations with the same content
      * @param request everything that defines the request; must be serializable to JSON, as the result
+     * @param status the HTTP status of the successful answer
      */
-    <T> T once(UUID key, String operation, Object request, Class<T> resultType, Supplier<T> work) {
+    public <T> T once(UUID key, String operation, Object request, int status, Class<T> resultType, Supplier<T> work) {
         UUID userId = currentUser.requireId();
         String hash = sha256(operation + json.writeValueAsString(request));
         deleteExpired(userId);
@@ -72,7 +71,7 @@ class IdempotencyKeys {
         jdbc.sql("""
                         UPDATE idempotency_keys SET status = :status, response_body = CAST(:result AS jsonb)
                         WHERE user_id = :userId AND key = :key""")
-                .param("status", CREATED)
+                .param("status", status)
                 .param("result", json.writeValueAsString(result))
                 .param("userId", userId)
                 .param("key", key)

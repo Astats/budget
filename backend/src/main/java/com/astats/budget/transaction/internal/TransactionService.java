@@ -11,6 +11,7 @@ import com.astats.budget.shared.Kind;
 import com.astats.budget.shared.NotFoundException;
 import com.astats.budget.shared.PreconditionFailedException;
 import com.astats.budget.shared.UnprocessableEntityException;
+import com.astats.budget.shared.idempotency.IdempotencyKeys;
 import com.astats.budget.transaction.TransactionSelection;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -119,7 +120,7 @@ public class TransactionService {
             return create(request);
         }
         return idempotencyKeys.once(
-                idempotencyKey, "createTransaction", request, Transaction.class, () -> create(request));
+                idempotencyKey, "createTransaction", request, 201, Transaction.class, () -> create(request));
     }
 
     private Transaction create(NewTransaction request) {

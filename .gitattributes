@@ -13,3 +13,6 @@ gradlew text eol=lf
 *.jpg binary
 *.ico binary
 *.woff2 binary
+
+# Line ends and byte order marks are part of what these files test.
+test-data/** -text

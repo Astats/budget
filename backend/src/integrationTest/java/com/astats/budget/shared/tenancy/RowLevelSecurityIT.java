@@ -140,6 +140,35 @@ class RowLevelSecurityIT {
     }
 
     @Test
+    @DisplayName("without a user, expired imports can be deleted; with one, only their own")
+    void expiredImports() {
+        for (UUID user : List.of(alice, bob)) {
+            users.as(
+                    user,
+                    () -> jdbc.sql("UPDATE import_jobs SET expires_at = now() - interval '1 second'")
+                            .update());
+        }
+        String owners = "SELECT user_id FROM import_jobs";
+        String delete = "DELETE FROM import_jobs WHERE user_id = ?";
+
+        assertThat(users.as(alice, () -> uuids(owners))).containsExactly(alice);
+        assertThat(users.as(alice, () -> jdbc.sql(delete).param(bob).update())).isZero();
+        assertThat(users.anonymously(() -> uuids(owners))).contains(alice, bob);
+        assertThat(users.anonymously(() -> uuids("SELECT user_id FROM import_rows")))
+                .as("what is in the files stays invisible")
+                .isEmpty();
+        assertThat(users.anonymously(
+                        () -> jdbc.sql("UPDATE import_jobs SET file_name = 'x'").update()))
+                .isZero();
+        assertThat(users.anonymously(() -> jdbc.sql(delete).param(alice).update()))
+                .isEqualTo(1);
+        assertThat(users.as(alice, () -> uuids("SELECT user_id FROM import_rows")))
+                .as("deleted with their job")
+                .isEmpty();
+        assertThat(users.as(bob, () -> uuids(owners))).containsExactly(bob);
+    }
+
+    @Test
     @DisplayName("the user does not leak to the next transaction on the same pooled connection")
     void settingDoesNotLeak() {
         String state = "SELECT pg_backend_pid() || ':' || coalesce(current_setting('app.user_id', true), '')";

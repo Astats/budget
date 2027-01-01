@@ -91,7 +91,8 @@ async function filesIn(image) {
   const container = capture('docker', ['create', image]).trim();
   try {
     const save = spawn('docker', ['export', container], { stdio: ['ignore', 'pipe', 'inherit'] });
-    const list = spawn('tar', ['-tf', '-'], { stdio: ['pipe', 'pipe', 'inherit'] });
+    // Without the flag, tar stops at the end mark of the archive. If the stream ends a moment later, that is an error.
+    const list = spawn('tar', ['--ignore-zeros', '-tf', '-'], { stdio: ['pipe', 'pipe', 'inherit'] });
     let names = '';
     list.stdout.on('data', (chunk) => (names += chunk));
     const [[saved], [listed]] = await Promise.all([
