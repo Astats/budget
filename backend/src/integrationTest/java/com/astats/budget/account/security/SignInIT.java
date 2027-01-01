@@ -4,8 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.astats.budget.BudgetKeycloak;
 import com.astats.budget.BudgetPostgres;
+import com.astats.budget.TestSpans;
 import com.astats.budget.TestUsers;
 import com.astats.budget.TestcontainersConfiguration;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.BatchSpanProcessor;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -33,8 +39,10 @@ import org.springframework.web.util.HtmlUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /** The real sign-in flow against Keycloak, with the realm of the local stack (TEST_PLAN §4.4, SEC-A02, A13). */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "management.server.port=0")
-@Import({TestcontainersConfiguration.class, BudgetKeycloak.Configuration.class, TestUsers.class})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"management.server.port=0", "management.tracing.sampling.probability=1"})
+@Import({TestcontainersConfiguration.class, BudgetKeycloak.Configuration.class, TestUsers.class, TestSpans.class})
 @ActiveProfiles("test")
 class SignInIT {
 
@@ -53,6 +61,15 @@ class SignInIT {
 
     @Autowired
     BudgetPostgres postgres;
+
+    @Autowired
+    InMemorySpanExporter spans;
+
+    @Autowired
+    BatchSpanProcessor spanProcessor;
+
+    @Autowired
+    MeterRegistry meters;
 
     @Test
     @DisplayName("the authorization request carries PKCE S256, state, nonce and only the scopes we need")
@@ -105,6 +122,32 @@ class SignInIT {
                                 JOIN spring_session s ON s.primary_id = a.session_primary_id
                                 WHERE principal_name = ?""").param(userId.toString()).query(String.class).list())
                 .containsOnly("SPRING_SECURITY_CONTEXT");
+    }
+
+    @Test
+    @DisplayName("the trace of a sign-in shows the calls to the provider, without code or token; sign-ins are counted")
+    void observed() throws Exception {
+        double successes = meters.get("budget.login.success").counter().count();
+        double failures = meters.get("budget.login.failure").counter().count();
+        Browser browser = new Browser();
+        URI callback = browser.authenticateAtKeycloak("alice");
+        TestSpans.reset(spanProcessor, spans);
+
+        browser.app(callback);
+
+        SpanData exchange = TestSpans.await(
+                spans,
+                span -> span.getKind() == SpanKind.CLIENT
+                        && span.toString().contains("/protocol/openid-connect/token"));
+        SpanData verification = TestSpans.await(spans, span -> span.getName().equals("budget.oidc.verify-id-token"));
+        assertThat(verification.getTraceId()).isEqualTo(exchange.getTraceId());
+        TestSpans.await(spans, span -> span.getKind() == SpanKind.SERVER);
+        assertThat(spans.getFinishedSpanItems().toString())
+                .doesNotContain(query(callback).get("code"), query(callback).get("state"), "eyJ", "alice@example.test");
+        assertThat(meters.get("budget.login.success").counter().count()).isEqualTo(successes + 1);
+
+        browser.app(callback); // the code and the state were for one use
+        assertThat(meters.get("budget.login.failure").counter().count()).isEqualTo(failures + 1);
     }
 
     @Test

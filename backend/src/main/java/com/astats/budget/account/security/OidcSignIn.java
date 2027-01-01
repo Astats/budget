@@ -6,6 +6,8 @@ import com.astats.budget.account.AuditEvent;
 import com.astats.budget.account.internal.AuditLog;
 import com.astats.budget.account.internal.SignInService;
 import com.astats.budget.account.internal.SignInService.Identity;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -43,11 +45,20 @@ class OidcSignIn
     private final SignInService signIn;
     private final AuditLog audit;
     private final AccessProperties properties;
+    private final Counter successes;
+    private final Counter failures;
 
-    OidcSignIn(SignInService signIn, AuditLog audit, AccessProperties properties) {
+    OidcSignIn(SignInService signIn, AuditLog audit, AccessProperties properties, MeterRegistry meters) {
         this.signIn = signIn;
         this.audit = audit;
         this.properties = properties;
+        this.successes = Counter.builder("budget.login.success")
+                .description("Completed sign-ins")
+                .register(meters);
+        // Without the reason: a client can choose it, and every value would be a new time series.
+        this.failures = Counter.builder("budget.login.failure")
+                .description("Failed sign-ins")
+                .register(meters);
     }
 
     /** Called after Spring Security has validated the ID token (signature, issuer, audience, expiry, nonce). */
@@ -67,6 +78,7 @@ class OidcSignIn
     public void onAuthenticationSuccess(
             HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
+        successes.increment();
         response.sendRedirect(properties.url("/"));
     }
 
@@ -75,6 +87,7 @@ class OidcSignIn
             HttpServletRequest request, HttpServletResponse response, AuthenticationException exception)
             throws IOException {
         String reason = reason(exception);
+        failures.increment();
         // The cause's type tells "provider unreachable" from "bad callback"; its message may echo input.
         log.warn(
                 "Sign-in failed: {} ({})",

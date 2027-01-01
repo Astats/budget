@@ -20,6 +20,8 @@ import com.astats.budget.transfer.internal.ImportStore.Job;
 import com.astats.budget.transfer.internal.ImportStore.Outcome;
 import com.astats.budget.transfer.internal.ImportStore.Payload;
 import com.astats.budget.transfer.internal.ImportStore.StagedRow;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.observation.annotation.Observed;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Clock;
@@ -44,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
  * them (BUILD_PLAN §4.4, ADR 0021). Nothing of a file is kept for longer than half an hour.
  */
 @Service
+@Observed
 public class ImportService {
 
     static final Duration LIFETIME = Duration.ofMinutes(30);
@@ -68,6 +71,7 @@ public class ImportService {
     private final CurrentUser currentUser;
     private final IdGenerator ids;
     private final Clock clock;
+    private final ImportMetrics metrics;
 
     ImportService(
             ImportStore store,
@@ -77,7 +81,8 @@ public class ImportService {
             AuditTrail audit,
             CurrentUser currentUser,
             IdGenerator ids,
-            Clock clock) {
+            Clock clock,
+            ImportMetrics metrics) {
         this.store = store;
         this.categories = categories;
         this.transactions = transactions;
@@ -86,6 +91,7 @@ public class ImportService {
         this.currentUser = currentUser;
         this.ids = ids;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     /**
@@ -95,6 +101,7 @@ public class ImportService {
      */
     @Transactional
     public ImportJob create(String fileName, InputStreamSource file) {
+        Timer.Sample start = metrics.start();
         UUID userId = currentUser.requireId();
         UUID id = ids.newId();
         Instant now = clock.instant();
@@ -106,6 +113,7 @@ public class ImportService {
         } catch (IOException e) {
             throw new UncheckedIOException(e); // a checked exception would commit the transaction
         }
+        metrics.checked(start);
         return get(id);
     }
 
@@ -158,6 +166,7 @@ public class ImportService {
     }
 
     private Result commit(UUID id, Options options) {
+        Timer.Sample start = metrics.start();
         UUID userId = currentUser.requireId();
         store.lockJobs(userId);
         if (find(userId, id).committed()) {
@@ -191,7 +200,9 @@ public class ImportService {
         int duplicates = options.skipDuplicates() ? store.count(userId, id, Outcome.DUPLICATE) : 0;
         store.setCommitted(userId, id);
         audit.record(AuditEvent.IMPORT_COMMITTED);
-        return new Result(counts.imported, duplicates, counts.withoutCategory, resolved.created());
+        var result = new Result(counts.imported, duplicates, counts.withoutCategory, resolved.created());
+        metrics.committed(start, result);
+        return result;
     }
 
     /** Of all users if there is no current one. Returns how many. */

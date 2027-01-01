@@ -1236,7 +1236,10 @@ repo and CI.
 - [ ] 🏁 M2 tagged `v0.2.0`
 
 ### Phase 4 — Production readiness
-- [ ] 4.1 Observability
+- [x] 4.1 Observability — 2027-01-01 — datasource-micrometer 2.3.1, OpenTelemetry Collector 0.167.0, Jaeger 2.23.0, Prometheus
+  3.17.0, Grafana 13.4.1. 265 unit, 590 integration and 53 E2E tests (Chromium only) against an isolated Compose stack.
+  Jaeger shows request → service → SQL, and the calls to Keycloak; the dashboard was checked with the E2E run as load. The
+  review found that exception messages in traces could quote the user's file; they are removed now. ADR 0023.
 - [ ] 4.2 Resilience and runtime behaviour
 - [ ] 4.3 Performance and load testing
 - [ ] 4.4 Security verification of the local stack
@@ -1268,6 +1271,8 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2027-01-01 — ADR 0023: Micrometer observations instead of the OpenTelemetry agent; incoming trace ids are ignored; no exception
+  messages in traces and no PostgreSQL error details; Grafana shows metrics only, traces are in Jaeger.
 - 2027-01-01 — ADR 0022: the export is one `REPEATABLE READ` snapshot; a restore reads and checks the file entry by entry
   before its only transaction; merge rules for category names; API tag `backup`, implemented by `transfer`.
 - 2026-12-31 — Owner decision: rows with an `id` that the user doesn't have are compared by their values too (§4.4). So a

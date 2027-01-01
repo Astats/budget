@@ -1,5 +1,6 @@
 package com.astats.budget.account.security;
 
+import io.micrometer.observation.ObservationRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -28,9 +29,10 @@ class OidcClientConfiguration {
      * is repeated by the next sign-in.
      */
     @Bean
-    ClientRegistrationRepository clientRegistrationRepository(AccessProperties properties) {
-        return new SupplierClientRegistrationRepository(
-                () -> new InMemoryClientRegistrationRepository(discover(properties)));
+    ClientRegistrationRepository clientRegistrationRepository(
+            AccessProperties properties, ObservationRegistry observations) {
+        return new SupplierClientRegistrationRepository(() -> new InMemoryClientRegistrationRepository(
+                ProviderCalls.observe("budget.oidc.discover", observations, () -> discover(properties))));
     }
 
     private static ClientRegistration discover(AccessProperties properties) {

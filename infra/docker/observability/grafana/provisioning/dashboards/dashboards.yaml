@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: budget
+    type: file
+    options:
+      path: /etc/grafana/dashboards

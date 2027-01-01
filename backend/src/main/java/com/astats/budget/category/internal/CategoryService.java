@@ -9,6 +9,7 @@ import com.astats.budget.shared.Kind;
 import com.astats.budget.shared.NotFoundException;
 import com.astats.budget.shared.PreconditionFailedException;
 import com.astats.budget.shared.UnprocessableEntityException;
+import io.micrometer.observation.annotation.Observed;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** The signed-in user's categories (BUILD_PLAN §4.2). A category of another user is "not found". */
 @Service
+@Observed
 public class CategoryService {
 
     static final int MAX_CATEGORIES = 200;

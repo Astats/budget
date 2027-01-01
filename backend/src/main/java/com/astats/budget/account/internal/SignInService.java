@@ -5,6 +5,7 @@ import com.astats.budget.account.UserRegistered;
 import com.astats.budget.shared.CurrencyCode;
 import com.astats.budget.shared.CurrentUser;
 import com.astats.budget.shared.IdGenerator;
+import io.micrometer.observation.annotation.Observed;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
@@ -17,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Turns an identity confirmed by the identity provider into one of our users. */
 @Service
+@Observed
 public class SignInService {
 
     /** Settings of a new user, as in IWA-2. */

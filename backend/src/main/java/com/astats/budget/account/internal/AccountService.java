@@ -2,6 +2,7 @@ package com.astats.budget.account.internal;
 
 import com.astats.budget.account.AuditEvent;
 import com.astats.budget.shared.CurrentUser;
+import io.micrometer.observation.annotation.Observed;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** The signed-in user's own account. */
 @Service
+@Observed
 public class AccountService {
 
     public record Profile(

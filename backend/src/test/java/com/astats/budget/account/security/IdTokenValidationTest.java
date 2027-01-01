@@ -15,6 +15,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.oauth2.client.oidc.authentication.OidcIdTokenDecoderFactory;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 
@@ -51,7 +51,9 @@ class IdTokenValidationTest {
         });
         jwks.start();
         String uri = "http://localhost:" + jwks.getAddress().getPort() + "/jwks";
-        decoder = new OidcIdTokenDecoderFactory().createDecoder(TestAccess.registration(LogoutStyle.OIDC, uri));
+        decoder = new ProviderCalls()
+                .idTokenDecoderFactory(ObservationRegistry.NOOP)
+                .createDecoder(TestAccess.registration(LogoutStyle.OIDC, uri));
     }
 
     @AfterAll
