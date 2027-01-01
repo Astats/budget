@@ -32,6 +32,12 @@ interface CategoryRepository extends Repository<CategoryEntity, UUID> {
               and lower(c.name) = lower(:name) and c.id <> :exceptId""")
     boolean isNameTaken(UUID userId, Kind kind, String name, UUID exceptId);
 
+    /** Compares as {@link #isNameTaken}. */
+    @Query("""
+            from CategoryEntity c
+            where c.userId = :userId and c.kind = :kind and c.deletedAt is null and lower(c.name) = lower(:name)""")
+    Optional<CategoryEntity> findActiveByName(UUID userId, Kind kind, String name);
+
     /**
      * Makes other changes to this user's categories wait until the current transaction ends. The rules
      * concern several rows (unique names, the limit, the order), so locking single rows isn't enough.

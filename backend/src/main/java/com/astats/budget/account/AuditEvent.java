@@ -8,5 +8,6 @@ public enum AuditEvent {
     SESSION_EXPIRED,
     ACCOUNT_DELETED,
     DATA_EXPORTED,
+    DATA_RESTORED,
     IMPORT_COMMITTED
 }

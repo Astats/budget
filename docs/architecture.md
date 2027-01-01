@@ -27,9 +27,9 @@ origin.
 | Module | Responsibility | Published API (root package) | Depends on |
 |---|---|---|---|
 | `shared` | Money types, ids, `Clock`, problem details, request id, tenancy (`CurrentUser`, RLS setting), idempotency keys, web/Jackson config | value types, exceptions, `CurrentUser` | — |
-| `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | event `UserRegistered`, `AuditTrail` | `shared` |
-| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryLookup`, `CategoryNames`, `CategoryUsage` (implemented by `transaction`, ADR 0010) | `shared`, `account` (listens to `UserRegistered` to seed) |
-| `transaction` | Transactions CRUD, queries, adding many at once | `TransactionReader`, `TransactionSelection` (the list's filter), `TransactionImport` | `shared`, `category` (API only) |
+| `account` | Security config, OIDC login handling, users, settings, account deletion, audit log, rate limiting | event `UserRegistered`, `AuditTrail`, `SettingsBackup` | `shared` |
+| `category` | Categories CRUD, ordering, reassign, default seeds | `CategoryLookup`, `CategoryNames`, `CategoryUsage` (implemented by `transaction`, ADR 0010), `CategoryBackup` | `shared`, `account` (listens to `UserRegistered` to seed) |
+| `transaction` | Transactions CRUD, queries, adding many at once | `TransactionReader`, `TransactionSelection` (the list's filter), `TransactionImport`, `TransactionBackup` | `shared`, `category` (API only) |
 | `reporting` | Totals, by-category, monthly (read-only SQL, ADR 0013) | nothing | `shared` (and the `transactions` table) |
 | `transfer` | CSV import/export, JSON export/restore | nothing | `shared`, `account`, `category`, `transaction` (APIs only) |
 
@@ -108,7 +108,7 @@ frontend/src/
 `LocalDate` (format `date`), `AmountMinor` (int64, 1…10000000000000), `MoneyTotal` (string, pattern
 `^-?[0-9]+$`), `Category`, `CategoryCreate`, `CategoryPatch`, `Transaction`, `TransactionCreate`,
 `TransactionPatch`, `TransactionFilter`, `TransactionQuery`, `TransactionPage`, `Settings`, `Me`, `PeriodTotals`, `CategoryTotal`, `MonthlyTotal`,
-`ImportJob`, `ImportCommit`, `ExportFile` (v1); headers `ETag`, `If-Match`, `Idempotency-Key`,
+`ImportJob`, `ImportCommit`, `AccountExport` (v1, written), `AccountExportFile` (the same, read), `RestoreResult`; headers `ETag`, `If-Match`, `Idempotency-Key`,
 `Retry-After`, `X-Request-Id`.
 
 ### 4.3 Endpoints
@@ -145,8 +145,8 @@ frontend/src/
 | `POST /api/v1/imports/{id}/commit` | session + CSRF (+ Idempotency-Key) | `{ skipDuplicates, createMissingCategories }` → result counts |
 | `DELETE /api/v1/imports/{id}` | session + CSRF | Discard a job (204) |
 | `POST /api/v1/exports/transactions.csv` | session + CSRF | Body = list filter; streams CSV, newest first. A failure halfway breaks the connection (ADR 0020) |
-| `GET /api/v1/account/export` | session | Streams the JSON export (§4.5 of BUILD_PLAN) |
-| `POST /api/v1/account/restore` | session + CSRF | `mode=replace|merge`, JSON file body (≤ 20 MB) |
+| `GET /api/v1/account/export` | session | Streams the JSON export (§4.5 of BUILD_PLAN) from one snapshot of the database (ADR 0022) |
+| `POST /api/v1/account/restore` | session + CSRF | `mode=replace|merge`, JSON file body (≤ 20 MB) → result counts. Checked as a whole, then restored in one transaction (ADR 0022) |
 | `DELETE /api/v1/account` | session + CSRF | `{ "confirm": "DELETE" }` → deletes everything for the user (204) |
 | `GET :8081/actuator/health/{liveness,readiness}` | management port, not exposed | Probes |
 | `GET :8081/actuator/prometheus` | management port, not exposed | Metrics scrape (local/k8s) |

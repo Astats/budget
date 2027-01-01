@@ -35,6 +35,6 @@ class ExportController implements ExportsApi {
         audit.record(AuditEvent.DATA_EXPORTED);
         // Nothing from the user is in the name. The day is the one in UTC, as in the reports (ADR 0013).
         String fileName = "budget-transactions-" + LocalDate.now(clock) + ".csv";
-        return CsvDownload.of(fileName, out -> csv.write(selection, out));
+        return Download.of(Download.CSV, fileName, out -> csv.write(selection, out));
     }
 }

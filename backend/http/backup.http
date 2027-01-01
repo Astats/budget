@@ -1,0 +1,19 @@
+### Export the whole account
+GET {{host}}/api/v1/account/export
+Cookie: __Host-SESSION={{session}}
+
+### Add a backup to the current data
+POST {{host}}/api/v1/account/restore?mode=merge
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+< ../../test-data/export/v1.json
+
+### Replace the current data with a backup
+POST {{host}}/api/v1/account/restore?mode=replace
+Cookie: __Host-SESSION={{session}}; XSRF-TOKEN={{csrf}}
+X-XSRF-TOKEN: {{csrf}}
+Content-Type: application/json
+
+< ../../test-data/export/v1.json

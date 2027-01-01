@@ -27,7 +27,7 @@ export interface VersionedSettings {
 }
 
 export const ME_KEY = ['me'] as const;
-const SETTINGS_KEY = ['settings'] as const;
+export const SETTINGS_KEY = ['settings'] as const;
 
 const meQuery = queryOptions({
   queryKey: ME_KEY,

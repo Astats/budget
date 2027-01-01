@@ -168,6 +168,12 @@ tasks.named<GenerateTask>("openApiGenerate") {
     cleanupOutput = true
     // A binary answer is written while it is read (exports), not built first.
     typeMappings = mapOf("file" to "org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody")
+    // The account export is written and read piece by piece too. Its parts are ordinary generated classes.
+    schemaMappings =
+        mapOf(
+            "AccountExport" to "org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody",
+            "AccountExportFile" to "org.springframework.core.io.InputStreamResource",
+        )
     configOptions =
         mapOf(
             "interfaceOnly" to "true",

@@ -93,6 +93,21 @@ class ObjectLevelAuthorizationIT {
                         404),
                 new Attempt("deleteTransaction", HttpMethod.DELETE, "transactions/$rent", "\"0\"", null, 404),
                 new Attempt("restoreTransaction", HttpMethod.POST, "transactions/$undone/restore", null, null, 404),
+                // Ids that the sender doesn't have are only names within the file.
+                new Attempt(
+                        "restoreAccount",
+                        HttpMethod.POST,
+                        "account/restore?mode=merge",
+                        null,
+                        export("$food", "$rent"),
+                        200),
+                new Attempt(
+                        "restoreAccount",
+                        HttpMethod.POST,
+                        "account/restore?mode=replace",
+                        null,
+                        export("$food", "$rent"),
+                        200),
                 new Attempt("getImport", HttpMethod.GET, "imports/$import", null, null, 404),
                 new Attempt("deleteImport", HttpMethod.DELETE, "imports/$import", null, null, 404),
                 new Attempt("exportImportErrors", HttpMethod.GET, "imports/$import/errors.csv", null, null, 404),
@@ -108,6 +123,17 @@ class ObjectLevelAuthorizationIT {
     private static String transaction(String categoryId) {
         return """
                 {"kind":"expense","amountMinor":100,"currency":"EUR","categoryId":"%s","date":"2026-01-31"}""".formatted(categoryId);
+    }
+
+    private static String export(String categoryId, String transactionId) {
+        return """
+                {"format":"budget-cloud-export","version":1,"exportedAt":"2026-12-31T00:00:00Z",
+                 "settings":{"baseCurrency":"EUR","locale":"en","theme":"dark"},
+                 "categories":[{"id":"%s","kind":"expense","name":"Mine now","color":"#112233","icon":"tag","sortOrder":0,
+                  "createdAt":"2026-01-01T00:00:00Z","updatedAt":"2099-01-01T00:00:00Z"}],
+                 "transactions":[{"id":"%s","kind":"expense","amountMinor":1,"currency":"EUR","categoryId":"%s",
+                  "date":"2026-01-31","note":"mine now","createdAt":"2026-01-01T00:00:00Z",
+                  "updatedAt":"2099-01-01T00:00:00Z"}]}""".formatted(categoryId, transactionId, categoryId);
     }
 
     private static String target(String id) {
