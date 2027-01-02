@@ -122,6 +122,7 @@ Desktop running.
 ```powershell
 pnpm stack:up            # build images, start, wait until healthy (creates .env from .env.example)
 pnpm stack:smoke         # health, non-root, image size and content, §6.3 headers, API, CSRF, sign-in redirect, issuer
+pnpm stack:resilience    # stops the app under load and then the database; about 30 s, changes no data
 pnpm stack:scan          # Trivy: fails on fixable CRITICAL vulnerabilities
 pnpm stack:up --observability   # the same, with tracing on, and Jaeger, Prometheus and Grafana
 pnpm stack:logs app      # follow one service's logs

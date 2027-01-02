@@ -25,7 +25,7 @@ must not contain personal data (SEC-A09). It leaves open how the code is instrum
   result sets are off, and so are those of Spring Security's filters (a dozen per request).
 - **Calls to the provider:** the token request uses an observed `RestClient`. Spring Security has no setting for the HTTP
   client of the other two (discovery, keys). Replacing them means copying its ID token validation, so they are observed
-  from outside (`budget.oidc.discover`, `budget.oidc.verify-id-token`).
+  from outside (`budget.oidc.discover`, `budget.oidc.verify-id-token`). Since ADR 0024 the discovery uses our client too.
 - **Every trace begins in the app.** An incoming `traceparent` is ignored, as `X-Request-Id` is: a client could choose ids or
   switch recording on and off.
 - **Logs:** ECS JSON everywhere but in tests. One line per request with method, route, status, duration, and the ids of

@@ -150,6 +150,7 @@ accessible locator exists. Never CSS/XPath chains.
 | `pnpm test:backend` | `gradlew test integrationTest` |
 | `pnpm test:frontend` | Vitest |
 | `pnpm stack:up` / `stack:down` | Compose stack |
+| `pnpm stack:resilience` | Stops the app under load, then PostgreSQL, in the running stack |
 | `pnpm test:e2e` | Playwright `chromium` against the running stack (`@smoke` + all) |
 | `pnpm test:e2e:all` | all browsers |
 | `pnpm test:a11y` / `test:security` | Playwright grep `@a11y` / `@security` |
@@ -351,7 +352,7 @@ critical violations. Keyboard-only run of J2 and J10.
 2. API: Redocly lint; codegen drift.
 3. Frontend: lint, typecheck, test with coverage, build, size budget.
 4. Image build (multi-arch on `main` only; amd64 on PRs) + Trivy image scan.
-5. `stack-e2e`: Compose up → Playwright `chromium` (all `@smoke`, `@security`, `@a11y`) → ZAP baseline →
+5. `stack-e2e`: Compose up → smoke → resilience (graceful shutdown, database outage) → Playwright `chromium` (all `@smoke`, `@security`, `@a11y`) → ZAP baseline →
    upload reports.
 6. Security: gitleaks, OSV-Scanner, Semgrep, CodeQL (separate workflow).
 7. Infra (paths `infra/**`): fmt, validate, tflint, `trivy config`, `terraform test`, plan (staging) as a PR

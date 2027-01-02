@@ -78,4 +78,10 @@ EXPOSE 8080
 # and `docker run`. It starts a small JVM, hence the relaxed interval.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
     CMD ["java", "-XX:TieredStopAtLevel=1", "-Xshare:auto", "-cp", "/healthcheck", "HealthCheck"]
-ENTRYPOINT ["java", "-XX:AOTCache=/app/app.aot", "-jar", "app.jar"]
+# What is right everywhere (ADR 0024); how much memory to use is for the deployment to say, in JAVA_TOOL_OPTIONS.
+# - Out of memory: exit, and let the orchestrator start a new one, rather than go on half broken.
+# - The timeouts (ms) are for fetching the identity provider's keys, which has no setting in Spring Security.
+# Exec form, so java is process 1 and gets the SIGTERM that begins the graceful shutdown.
+ENTRYPOINT ["java", "-XX:AOTCache=/app/app.aot", "-XX:+ExitOnOutOfMemoryError", \
+            "-Dsun.net.client.defaultConnectTimeout=2000", "-Dsun.net.client.defaultReadTimeout=5000", \
+            "-jar", "app.jar"]

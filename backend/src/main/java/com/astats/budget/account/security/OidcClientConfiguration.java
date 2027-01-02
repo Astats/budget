@@ -3,10 +3,13 @@ package com.astats.budget.account.security;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.net.URI;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -32,14 +35,31 @@ class OidcClientConfiguration {
     ClientRegistrationRepository clientRegistrationRepository(
             AccessProperties properties, ObservationRegistry observations) {
         return new SupplierClientRegistrationRepository(() -> new InMemoryClientRegistrationRepository(
-                ProviderCalls.observe("budget.oidc.discover", observations, () -> discover(properties))));
+                ProviderCalls.observe("budget.oidc.discover", observations, () -> discover(properties, observations))));
     }
 
-    private static ClientRegistration discover(AccessProperties properties) {
-        AccessProperties.Oidc oidc = properties.oidc();
-        return withClientSettings(
-                        ClientRegistrations.fromIssuerLocation(oidc.issuerUri().toString()), properties)
+    private static ClientRegistration discover(AccessProperties properties, ObservationRegistry observations) {
+        Map<String, Object> provider = providerMetadata(properties.oidc().issuerUri(), observations);
+        return withClientSettings(ClientRegistrations.fromOidcConfiguration(provider), properties)
                 .build();
+    }
+
+    /**
+     * {@code ClientRegistrations.fromIssuerLocation} would fetch this too, but waits up to a minute for a provider
+     * that doesn't answer, which can't be changed. What it checks is checked here: the document must be about the
+     * issuer that we trust (OpenID Connect Discovery, section 4.3).
+     */
+    static Map<String, Object> providerMetadata(URI issuer, ObservationRegistry observations) {
+        Map<String, Object> metadata = ProviderCalls.http(observations)
+                .build()
+                .get()
+                .uri(URI.create(issuer + "/.well-known/openid-configuration"))
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {});
+        if (metadata == null || !issuer.toString().equals(metadata.get("issuer"))) {
+            throw new IllegalStateException("the discovery document is not about the configured issuer");
+        }
+        return metadata;
     }
 
     static ClientRegistration.Builder withClientSettings(

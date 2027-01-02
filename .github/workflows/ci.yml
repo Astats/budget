@@ -118,6 +118,8 @@ jobs:
         run: node scripts/stack.mjs up --no-build
       - name: Stack smoke test
         run: node scripts/stack-smoke.mjs
+      - name: Graceful shutdown and database outage
+        run: node scripts/stack-resilience.mjs
       # The browser tests don't depend on the CPU architecture: once per run is enough.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: ${{ matrix.arch == 'amd64' }}

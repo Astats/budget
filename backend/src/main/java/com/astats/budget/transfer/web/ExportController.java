@@ -20,11 +20,13 @@ class ExportController implements ExportsApi {
     private final TransactionCsv csv;
     private final AuditTrail audit;
     private final Clock clock;
+    private final Downloads downloads;
 
-    ExportController(TransactionCsv csv, AuditTrail audit, Clock clock) {
+    ExportController(TransactionCsv csv, AuditTrail audit, Clock clock, Downloads downloads) {
         this.csv = csv;
         this.audit = audit;
         this.clock = clock;
+        this.downloads = downloads;
     }
 
     @Override
@@ -35,6 +37,6 @@ class ExportController implements ExportsApi {
         audit.record(AuditEvent.DATA_EXPORTED);
         // Nothing from the user is in the name. The day is the one in UTC, as in the reports (ADR 0013).
         String fileName = "budget-transactions-" + LocalDate.now(clock) + ".csv";
-        return Download.of(Download.CSV, fileName, out -> csv.write(selection, out));
+        return downloads.of(Downloads.CSV, fileName, out -> csv.write(selection, out));
     }
 }
