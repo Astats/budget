@@ -1240,7 +1240,11 @@ repo and CI.
   3.17.0, Grafana 13.4.1. 265 unit, 590 integration and 53 E2E tests (Chromium only) against an isolated Compose stack.
   Jaeger shows request → service → SQL, and the calls to Keycloak; the dashboard was checked with the E2E run as load. The
   review found that exception messages in traces could quote the user's file; they are removed now. ADR 0023.
-- [ ] 4.2 Resilience and runtime behaviour
+- [x] 4.2 Resilience and runtime behaviour — 2027-01-02 — no new dependencies. 269 unit, 596 integration and 53 E2E tests
+  (Chromium only) against an isolated Compose stack. `pnpm stack:resilience` (30 s, also in CI): 22 requests were waiting at
+  the SIGTERM and all were answered; the app exited after 4 s; readiness follows PostgreSQL, liveness doesn't. With graceful
+  shutdown off, it fails. Load from a script instead of Gatling. Besides the heap the app needs 300 MB, so the heap gets 60%
+  of 1 GB. ADR 0024.
 - [ ] 4.3 Performance and load testing
 - [ ] 4.4 Security verification of the local stack
 - [ ] 🏁 M3 tagged `v0.3.0`
@@ -1271,6 +1275,9 @@ repo and CI.
 - [ ] 🏁 M5 tagged `v1.1.0`
 
 ### Notes / decisions log
+- 2027-01-02 — ADR 0024: 10 connections per instance and 4 exports at once (then 503); readiness needs the database and every
+  migration, liveness nothing; every wait has an end; 60% of the container's memory for the heap, no swap. The load for the
+  shutdown test comes from a script, not from Gatling, which Step 4.3 introduces.
 - 2027-01-01 — ADR 0023: Micrometer observations instead of the OpenTelemetry agent; incoming trace ids are ignored; no exception
   messages in traces and no PostgreSQL error details; Grafana shows metrics only, traces are in Jaeger.
 - 2027-01-01 — ADR 0022: the export is one `REPEATABLE READ` snapshot; a restore reads and checks the file entry by entry
@@ -1334,8 +1341,10 @@ repo and CI.
   signing out ends with "Invalid redirect uri". Recreate it (its users are imported again).
 - On a phone, the message "Transaction saved." covers the "Save" button of the next new transaction until it goes away.
   SEC-W01 times out on the `mobile-chrome` project because of it (CI runs only Chromium). Move the message?
-- Step 4.2: each running export holds a database connection until the client has received it (at most 2 minutes). Limit the
-  exports that run at the same time when sizing the pool (ADR 0020)?
+- Step 6.4: ECS replaces a task that fails the load balancer's health check. With readiness as that check, as the step says, a
+  database outage, or a pool that is busy for 5 s, would restart all tasks over and over. Use liveness there, or accept it (ADR 0024)?
+- Step 7.1: Kubernetes needs a `preStop` sleep and a `terminationGracePeriodSeconds` above 20 s plus that sleep, or requests
+  that arrive during a shutdown fail (ADR 0024).
 - Step 6.5: check that a CSV export that breaks off halfway also fails in the browser behind CloudFront and the load
   balancer (ADR 0020).
 - Step 6.5: CloudFront must answer missing files under `/assets` with a 404, not with `index.html`, and a change of the

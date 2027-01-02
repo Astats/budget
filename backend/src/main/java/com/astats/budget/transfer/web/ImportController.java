@@ -33,11 +33,13 @@ class ImportController implements ImportsApi {
     private final ImportService imports;
     private final ImportErrorsCsv errors;
     private final Clock clock;
+    private final Downloads downloads;
 
-    ImportController(ImportService imports, ImportErrorsCsv errors, Clock clock) {
+    ImportController(ImportService imports, ImportErrorsCsv errors, Clock clock, Downloads downloads) {
         this.imports = imports;
         this.errors = errors;
         this.clock = clock;
+        this.downloads = downloads;
     }
 
     /** The content type that the browser declares isn't looked at: the content decides. */
@@ -63,7 +65,7 @@ class ImportController implements ImportsApi {
     public ResponseEntity<StreamingResponseBody> exportImportErrors(UUID importId) {
         imports.requireExists(importId);
         String fileName = "budget-import-errors-" + LocalDate.now(clock) + ".csv";
-        return Download.of(Download.CSV, fileName, out -> errors.write(importId, out));
+        return downloads.of(Downloads.CSV, fileName, out -> errors.write(importId, out));
     }
 
     @Override

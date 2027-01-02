@@ -10,9 +10,24 @@ spring:
     execution:
       # Exports are written by another thread: it continues the request's trace and log context.
       propagate-context: true
+  lifecycle:
+    # After SIGTERM, how long running requests may take to finish. Whoever stops the container must wait longer
+    # before it kills it (ADR 0024).
+    timeout-per-shutdown-phase: 20s
   datasource:
     hikari:
+      # How many queries run at once, whatever the number of (virtual) threads. Sized for the database, not for
+      # the requests: ADR 0024. All instances together must stay below its max_connections.
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      # For a request that finds no free connection: fail soon, rather than pile up (default: 30 s).
+      connection-timeout: 5000
+      validation-timeout: 2000
       data-source-properties:
+        # Seconds. For a server that is gone: PostgreSQL itself ends queries after 5 s (statement_timeout), and the few
+        # large ones after 60 s. Must be longer than those, as nothing is received while a statement runs.
+        connectTimeout: "5"
+        socketTimeout: "75"
+        tcpKeepAlive: "true"
         # The detail of a PostgreSQL error is the row it is about: notes and amounts, in logs and traces.
         logServerErrorDetail: false
   mvc:
@@ -64,6 +79,11 @@ server:
   port: 8080
   shutdown: graceful
   tomcat:
+    # For the next bytes of a request that has begun.
+    connection-timeout: 20s
+    # For the next request. Longer than the proxy in front keeps idle connections (Caddy and the ALB: 60 s), or it
+    # may send a request just when we close the connection, and answer with a 502.
+    keep-alive-timeout: 75s
     # How much of a refused upload is still read. With less, Tomcat would close the connection while the browser is
     # sending, and the browser would report a network error instead of our 413.
     max-swallow-size: 30MB
@@ -105,6 +125,10 @@ budget:
   rate-limit:
     requests-per-minute: ${RATE_LIMIT_PER_MINUTE:300}
     transfers-per-hour: 10
+  exports:
+    # Each holds a database connection until the client has received the file. Must stay well below the pool's size.
+    max-concurrent: 4
+    max-wait: 10s # for a place
 
 management:
   server:
@@ -119,6 +143,10 @@ management:
       probes:
         enabled: true
       show-details: never
+      group:
+        # "Send me requests". Liveness ("don't restart me") asks for nothing outside of the process.
+        readiness:
+          include: readinessState, db # DatabaseHealthIndicator
   info:
     java:
       enabled: true
@@ -201,6 +229,9 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        socketTimeout: "0" # a migration may take long
   flyway:
     enabled: true
 management:

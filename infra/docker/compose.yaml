@@ -14,9 +14,14 @@ x-backend: &backend
     - /tmp
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
+  # As the task on AWS will have. The JVM sizes its heap from this limit (ADR 0024). Without the second line, Docker
+  # would allow as much swap on top, and hide that the memory is too small.
+  mem_limit: 1g
+  memswap_limit: 1g
   environment: &backend-env
     DB_URL: jdbc:postgresql://postgres:5432/budget
-    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+    # The rest of the app needs about 300 MB (measured).
+    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
 
 services:
   postgres:
@@ -114,6 +119,8 @@ services:
     # Not published: reachable only through Caddy (8080) and inside the network (8081).
     expose: ["8080"]
     restart: unless-stopped
+    # After SIGTERM the app lets running requests finish, for 20 s at most. Docker's default would kill it after 10.
+    stop_grace_period: 30s
     depends_on:
       migrate:
         condition: service_completed_successfully

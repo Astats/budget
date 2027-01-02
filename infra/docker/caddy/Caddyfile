@@ -43,7 +43,13 @@ https://localhost:8443 {
 	# API and sign-in paths go to Spring; the management port (8081) is never proxied.
 	@backend path /api/* /oauth2/* /login /login/* /logout
 	handle @backend {
-		reverse_proxy app:8080
+		reverse_proxy app:8080 {
+			transport http {
+				# Shorter than the app keeps them (server.tomcat.keep-alive-timeout), so Caddy never sends
+				# a request on a connection that the app is closing.
+				keepalive 60s
+			}
+		}
 	}
 
 	# Everything else is the SPA: real files, or index.html for client-side routes.

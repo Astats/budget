@@ -148,7 +148,7 @@ frontend/src/
 | `GET /api/v1/account/export` | session | Streams the JSON export (§4.5 of BUILD_PLAN) from one snapshot of the database (ADR 0022) |
 | `POST /api/v1/account/restore` | session + CSRF | `mode=replace|merge`, JSON file body (≤ 20 MB) → result counts. Checked as a whole, then restored in one transaction (ADR 0022) |
 | `DELETE /api/v1/account` | session + CSRF | `{ "confirm": "DELETE" }` → deletes everything for the user (204) |
-| `GET :8081/actuator/health/{liveness,readiness}` | management port, not exposed | Probes |
+| `GET :8081/actuator/health/{liveness,readiness}` | management port, not exposed | Probes. Readiness: accepting requests, database reachable, all migrations of this version applied. Liveness: nothing outside the process (ADR 0024) |
 | `GET :8081/actuator/prometheus` | management port, not exposed | Metrics scrape (local/k8s) |
 
 ### 4.4 Error codes
@@ -170,6 +170,7 @@ Every error body is a `Problem` with `type` = `urn:budget:problem:<code>` and th
 | 412 / 428 | `precondition-failed` / `precondition-required` | Stale / missing `If-Match` |
 | 422 | specific, e.g. `unknown-currency`, `too-many-categories`, `category-kind-mismatch`, `same-category`, `category-order-mismatch`, `date-range-reversed`, `date-range-too-long` | `UnprocessableEntityException` |
 | 429 | `rate-limited` | Too many requests by this user; `Retry-After` has the seconds to wait |
+| 503 | `service-unavailable` | Too many exports are running (with `Retry-After`; ADR 0024). Nothing was sent |
 | 500 / 503 | `internal-error` / `service-unavailable` | Anything unexpected (logged with stack trace, nothing in the body) |
 | other 4xx / 5xx | `bad-request` / `internal-error` | Fallback |
 
@@ -283,6 +284,7 @@ separate AWS account.
 | `SPRING_PROFILES_ACTIVE` | `local` / `aws` / `k8s` / `migrate` | |
 | `DB_URL` | `jdbc:postgresql://postgres:5432/budget` (`jdbc:aws-wrapper:postgresql://…` on AWS) | |
 | `DB_USERNAME` | `budget_app` | |
+| `DB_POOL_SIZE` | `10` | Connections per instance. All instances, also the extra ones during a deployment, must fit into `max_connections` (ADR 0024) |
 | `DB_PASSWORD` | (local only) | AWS uses IAM auth; `migrate` uses the RDS master secret |
 | `OIDC_REGISTRATION_ID` | `keycloak` / `cognito` | Part of callback URLs |
 | `OIDC_ISSUER_URI` | `http://keycloak.localhost:8180/realms/budget` / `https://cognito-idp.<region>.amazonaws.com/<poolId>` | |
@@ -295,7 +297,7 @@ separate AWS account.
 | `TRACING_EXPORT_ENABLED` | `true` / `false` | Sends traces; off by default |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://otel-collector:4318` | Where to, over HTTP |
 | `TRACING_SAMPLING` | `0.1` | Share of requests that are traced; `1` in the local stack |
-| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75` | Set by the deployment, not the image |
+| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=60` | Set by the deployment, which also sets the memory limit (1 GB locally). Everything else is in the image (ADR 0024) |
 
 All variables are validated at startup (`@ConfigurationProperties` + `@Validated`); the app fails fast
 with messages that name variables, never values.

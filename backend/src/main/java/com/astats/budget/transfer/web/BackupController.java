@@ -35,6 +35,7 @@ class BackupController implements BackupApi {
     private final AccountRestore restore;
     private final AuditTrail audit;
     private final Clock clock;
+    private final Downloads downloads;
     private final HttpServletRequest request;
 
     /** @param request stands for the current one of each thread */
@@ -44,12 +45,14 @@ class BackupController implements BackupApi {
             AccountRestore restore,
             AuditTrail audit,
             Clock clock,
+            Downloads downloads,
             HttpServletRequest request) {
         this.export = export;
         this.reader = reader;
         this.restore = restore;
         this.audit = audit;
         this.clock = clock;
+        this.downloads = downloads;
         this.request = request;
     }
 
@@ -58,7 +61,7 @@ class BackupController implements BackupApi {
         // First: an export that breaks off has given out data too.
         audit.record(AuditEvent.DATA_EXPORTED);
         String fileName = "budget-account-" + LocalDate.now(clock) + ".json";
-        return Download.of(MediaType.APPLICATION_JSON, fileName, export::write);
+        return downloads.of(MediaType.APPLICATION_JSON, fileName, export::write);
     }
 
     @Override

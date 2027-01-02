@@ -985,3 +985,49 @@ stack that shows them: `pnpm stack:up --observability`.
 **Explore further**
 - Open the trace of a transaction search in Jaeger. Which SQL statements run before the service, where do they come from, and
   what would a session store in memory (or Redis) change?
+
+## Step 4.2 — Resilience and runtime behaviour (2027-01-02)
+
+**What was built:** the app can be stopped while it works without losing a request, says when it can't work, and never waits
+for ever. `pnpm stack:resilience` proves it on the real containers.
+
+**Concepts used**
+- `SIGTERM` and `SIGKILL`: the first asks a process to end, the second ends it. Docker, ECS and Kubernetes send the first, wait
+  for some time, then send the second. Exit code 143 means the first was enough (128 + 15), 137 that it was killed (128 + 9).
+- Graceful shutdown: no new requests, finish the running ones (`spring.lifecycle.timeout-per-shutdown-phase`). It works only
+  if Docker waits longer (`stop_grace_period` in `compose.yaml`).
+- Liveness and readiness: "restart me" and "send me requests". Without a database the app is alive but not ready
+  (`management.endpoint.health.group.readiness`, `DatabaseHealthIndicator`).
+- Pool size and virtual threads: with 200 platform threads, the threads were the limit. Virtual threads remove it, and the
+  connection pool becomes the limit. A larger pool doesn't make a database with 2 cores faster.
+- Semaphore: a fixed number of places. Exports take one of four, so slow downloads can't take all connections (`Downloads`).
+- Pool deadlock: if each request needed two connections, ten requests could each hold one and wait for ever. The test proves
+  that one is enough, by giving the app only one.
+- `MaxRAMPercentage`: the JVM reads the container's memory limit and sizes the heap from it. The rest is for classes, compiled
+  code and threads. If the sum passes the limit, the kernel kills the container (`OOMKilled`).
+
+**Decisions and trade-offs:** [ADR 0024](adr/0024-shutdown-probes-pool-and-memory.md).
+
+**Gotchas hit**
+- `server.shutdown=graceful` was there since Step 0.2, but Docker would have killed the app after 10 s, before the 20 s
+  (Spring Boot's default was 30) were over.
+- Spring Security waits 30 s to connect to the provider and 30 s for its answer. For the provider's keys it reads two old system
+  properties of the JDK; for the discovery document the values are fixed, so we fetch that ourselves.
+- Spring Boot's own database check has no time limit. With a database that hangs, the probe hung for 30 s, but only if the
+  connection had been used within the last 500 ms, because the pool tests older ones itself. So the test passed once and failed
+  the next time; now it always takes that path.
+- Timeouts must fit together. Our first socket timeout (30 s) was shorter than the 60 s that deleting a large account may take,
+  so the driver would have given up on a healthy query. The review found it.
+- During the test even `GET /info`, which needs no data, had to wait: with a session cookie, each request loads the session from
+  the database first. When the pool is empty, everything waits.
+- The heap isn't all of the memory. 75% for it is the usual advice, and was too much for 1 GB. We noticed only after switching
+  swap off, because Docker's `mem_limit` alone allows as much swap on top.
+- A test that can't fail proves nothing. With `SERVER_SHUTDOWN=immediate`, the script reports 502s, as it should.
+
+**Official docs**
+- [Spring Boot — Graceful shutdown](https://docs.spring.io/spring-boot/reference/web/graceful-shutdown.html)
+- [HikariCP — About pool sizing](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)
+- [Kubernetes — Liveness, readiness and startup probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)
+
+**Explore further**
+- Set `stop_grace_period: 1s` and run `pnpm stack:resilience`. Which checks fail, and what is the exit code now?

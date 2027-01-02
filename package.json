@@ -23,6 +23,7 @@
     "stack:down": "node scripts/stack.mjs down",
     "stack:logs": "node scripts/stack.mjs logs",
     "stack:smoke": "node scripts/stack-smoke.mjs",
+    "stack:resilience": "node scripts/stack-resilience.mjs",
     "stack:scan": "node scripts/stack-scan.mjs"
   },
   "devDependencies": {
