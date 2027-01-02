@@ -101,6 +101,7 @@ class SecurityConfig {
                 .addFilterBefore(
                         new AbsoluteTimeoutFilter(properties, clock, currentUser, audit),
                         SecurityContextHolderFilter.class)
+                .addFilterAfter(new UserLogFilter(currentUser), SecurityContextHolderFilter.class)
                 .addFilterAfter(
                         new RateLimitFilter(properties.rateLimit(), clock, currentUser, problems),
                         AuthorizationFilter.class)

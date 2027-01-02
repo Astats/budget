@@ -7,6 +7,7 @@ import com.astats.api.model.Theme;
 import com.astats.budget.account.SettingsBackup;
 import com.astats.budget.category.CategoryBackup;
 import com.astats.budget.transaction.TransactionBackup;
+import io.micrometer.observation.annotation.Observed;
 import java.io.OutputStream;
 import java.time.Clock;
 import java.time.Instant;
@@ -23,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** The current user's account as a JSON file (BUILD_PLAN §4.5). {@link AccountFileReader} reads it. */
 @Service
+@Observed
 public class AccountExport {
 
     private final SettingsBackup settings;

@@ -9,6 +9,7 @@ import com.astats.budget.category.CategoryNames.Match;
 import com.astats.budget.category.CategoryNames.Name;
 import com.astats.budget.transaction.TransactionBackup;
 import com.astats.budget.transaction.TransactionImport;
+import io.micrometer.observation.annotation.Observed;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Brings the content of an account export back (BUILD_PLAN §4.5, ADR 0022): all of it, or nothing. */
 @Service
+@Observed
 public class AccountRestore {
 
     private static final int BATCH = 1_000;

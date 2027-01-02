@@ -5,6 +5,7 @@ import com.astats.budget.shared.CurrentUser;
 import com.astats.budget.shared.NotFoundException;
 import com.astats.budget.shared.PreconditionFailedException;
 import com.astats.budget.shared.UnprocessableEntityException;
+import io.micrometer.observation.annotation.Observed;
 import java.time.Clock;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** The signed-in user's settings. Every user has them from the first sign-in on. */
 @Service
+@Observed
 public class SettingsService {
 
     public record Settings(String baseCurrency, String locale, String theme) {}

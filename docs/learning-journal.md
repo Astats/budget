@@ -942,3 +942,46 @@ data, or in place of it.
 **Explore further**
 - A file of version 2 has a new field for transactions. What must the reader do with files of version 1, and why is it
   useful that version 1 refuses a file of version 2, instead of ignoring the field it doesn't know?
+
+## Step 4.1 — Observability (2027-01-01)
+
+**What was built:** JSON logs, metrics and traces of every request, without personal data, and an optional part of the local
+stack that shows them: `pnpm stack:up --observability`.
+
+**Concepts used**
+- Logs, metrics, traces: metrics say *that* something is slow, traces *where*, logs *why*. `trace.id` in each log line
+  connects them.
+- Observation: one instrumentation gives a timer (metric) and a span (trace). `@Observed` on a service is enough
+  (`TransactionService`).
+- RED: rate, errors, duration, the three numbers for each endpoint (`infra/docker/observability/grafana/dashboards`).
+- Histogram: the app counts requests in buckets of duration, and Prometheus computes p95 from them. Percentiles of several
+  instances can't be averaged, buckets can be added.
+- Cardinality: each combination of label values is its own time series in memory. So the label is
+  `/transactions/{transactionId}`, never the path.
+- OTLP and the collector: the app speaks one protocol; the collector knows where traces go (Jaeger now, X-Ray later).
+- Pull and push: Prometheus fetches metrics from port 8081; the app sends traces.
+- Context propagation: an export is written by another thread. Trace and log ids are in thread-locals, so they must be
+  carried over (`propagate-context`, `ObservabilityConfiguration`).
+- ECS here is the *Elastic Common Schema* (names of log fields), not Amazon's container service.
+
+**Decisions and trade-offs:** [ADR 0023](adr/0023-observability.md).
+
+**Gotchas hit**
+- Two tests passed although the protection was switched off. Spring Boot disables the passing on of trace ids in tests, and
+  PostgreSQL hides the row in an error if row-level security applies to the table. Now both tests fail without it.
+- The second one was worth it: `users` has no row-level security, so an error there would have logged the e-mail address.
+- An exception's message is data too: a restore with a wrong amount put the amount into a span, although the log was clean.
+  The review found it.
+- Spring's filter that starts the trace ends it after ours. The line about the request must be written inside it, or it has
+  no trace id.
+- Grafana's data source for Jaeger doesn't work with Jaeger 2.23, which removed the old API.
+
+**Official docs**
+- [Spring Boot — Observability](https://docs.spring.io/spring-boot/reference/actuator/observability.html)
+- [Prometheus — Histograms and summaries](https://prometheus.io/docs/practices/histograms/)
+- [OpenTelemetry — Traces](https://opentelemetry.io/docs/concepts/signals/traces/)
+- [Elastic Common Schema](https://www.elastic.co/docs/reference/ecs)
+
+**Explore further**
+- Open the trace of a transaction search in Jaeger. Which SQL statements run before the service, where do they come from, and
+  what would a session store in memory (or Redis) change?

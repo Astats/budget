@@ -62,6 +62,7 @@ dependencies {
     implementation(libs.jspecify)
     runtimeOnly(libs.postgresql)
     runtimeOnly(libs.micrometer.registry.prometheus)
+    runtimeOnly(libs.datasource.micrometer.spring.boot)
     annotationProcessor(libs.spring.boot.configuration.processor)
 
     constraints {
@@ -105,6 +106,8 @@ testing {
                 implementation(libs.spring.boot.starter.security.test)
                 implementation(libs.spring.boot.starter.data.jpa.test)
                 implementation(libs.spring.boot.micrometer.metrics.test)
+                implementation(libs.spring.boot.micrometer.tracing.test)
+                implementation(libs.opentelemetry.sdk.testing)
                 implementation(libs.spring.boot.testcontainers)
                 implementation(libs.spring.modulith.starter.test)
                 implementation(libs.jqwik)

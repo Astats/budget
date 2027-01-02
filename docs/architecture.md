@@ -54,8 +54,8 @@ Request → RequestIdFilter (X-Request-Id, MDC) → Spring Session
 
 | Profile | Purpose |
 |---|---|
-| `local` | Compose / `bootRun`: Keycloak, password auth to Postgres, console logs readable |
-| `test` | Integration tests: Testcontainers, fixed clock bean override, Hibernate statistics |
+| `local` | Compose / `bootRun`: Keycloak, password auth to Postgres |
+| `test` | Integration tests: Testcontainers, fixed clock bean override, Hibernate statistics, readable logs instead of JSON |
 | `migrate` | Runs Flyway as `budget_owner` and exits (no web server) |
 | `aws` | IAM DB auth via AWS Advanced JDBC Wrapper, Cognito provider details, CloudWatch metrics, OTLP to ADOT |
 | `k8s` | Like `aws` but credentials via Pod Identity and config from ConfigMap/External Secrets |
@@ -218,7 +218,8 @@ https://localhost:8443 ─▶ caddy (SPA files, headers, CSP)
 app ─▶ postgres:5432 (budget_app)      migrate (one-shot, budget_owner) ─▶ postgres
 app ─▶ keycloak.localhost:8180 (realm budget, network alias)
 browser ─▶ http://keycloak.localhost:8180 (Keycloak sign-in pages, same issuer URL)
-optional profile "observability": otel-collector, jaeger, prometheus, grafana
+optional profile "observability" (pages on the loopback address only):
+  app ─OTLP▶ otel-collector ─▶ jaeger (:16686)     grafana (:3000) ─▶ prometheus (:9090) ─scrape▶ app:8081
 ```
 
 **Issuer mismatch (solved in Step 0.5):** the browser and the backend must see Keycloak under the **same
@@ -291,7 +292,9 @@ separate AWS account.
 | `TRUSTED_PROXIES` | CIDRs of the edge | Which `X-Forwarded-*` to trust. Not used yet: public URLs come from `PUBLIC_BASE_URL` (ADR 0009) |
 | `RATE_LIMIT_PER_MINUTE` | `300` | Per user and app instance. Imports and restores: also 10 per hour (fixed) |
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_HOURS` | `30` / `12` | |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://otel-collector:4318` | |
+| `TRACING_EXPORT_ENABLED` | `true` / `false` | Sends traces; off by default |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://otel-collector:4318` | Where to, over HTTP |
+| `TRACING_SAMPLING` | `0.1` | Share of requests that are traced; `1` in the local stack |
 | `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75` | Set by the deployment, not the image |
 
 All variables are validated at startup (`@ConfigurationProperties` + `@Validated`); the app fails fast
@@ -300,12 +303,13 @@ with messages that name variables, never values.
 ## 8. Observability
 
 - **Logs:** JSON (ECS format) to stdout; fields `@timestamp`, `log.level`, `message`, `trace.id`,
-  `span.id`, `request.id`, `user.id` (internal UUID), `http.*` (method, route template, status, duration).
+  `span.id`, `request.id`, `user.id` (internal UUID). One line per request (`RequestLogFilter`) with `http.*` (method, route
+  template, status) and `event.duration` (ns).
   Collected by Docker (local), `awslogs`/FireLens (ECS), Container Insights/Fluent Bit (EKS).
 - **Metrics:** Micrometer — HTTP server (route template tags), JVM, Hikari, Spring Session, custom
   `budget.*`. Prometheus scrape locally/k8s; CloudWatch on ECS (via the ADOT collector or the CloudWatch
   registry — chosen in the AWS design).
-- **Traces:** OpenTelemetry (HTTP, JDBC, outgoing HTTP to the IdP) → OTLP → Jaeger (local) / X-Ray (AWS).
+- **Traces:** OpenTelemetry (HTTP, services with `@Observed`, JDBC, calls to the IdP; ADR 0023) → OTLP → Jaeger (local) / X-Ray (AWS).
 - **SLO targets (staging):** availability 99.5% monthly (5xx-based), list p95 < 300 ms, dashboard
   p95 < 500 ms. Alarms derive from these.
 
@@ -325,6 +329,7 @@ New decisions go into [`docs/adr/`](adr/) (template `0000-template.md`). Expecte
 | 2.2 | How the SPA changes categories: versions, optimistic order |
 | 2.3 | The transaction form: decimals, idempotency keys, undo |
 | 2.6 | Offline screen, updates and the service worker |
+| 4.1 | How the code is observed, and what may enter from outside |
 | 4.2 | Connection pool sizing with virtual threads; JVM memory flags |
 | 5.3 | Staging networking without NAT vs production-grade networking |
 | 6.1 | Image signing (cosign) or not |

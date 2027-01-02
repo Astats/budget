@@ -6,6 +6,15 @@ spring:
   threads:
     virtual:
       enabled: true
+  task:
+    execution:
+      # Exports are written by another thread: it continues the request's trace and log context.
+      propagate-context: true
+  datasource:
+    hikari:
+      data-source-properties:
+        # The detail of a PostgreSQL error is the row it is about: notes and amounts, in logs and traces.
+        logServerErrorDetail: false
   mvc:
     async:
       # The longest an export may take. It holds a database connection meanwhile, also when the client
@@ -70,6 +79,18 @@ server:
         # Not Strict: the browser must send it when the identity provider redirects back to us.
         same-site: lax
 
+logging:
+  structured:
+    format:
+      # One JSON object per line, with the field names of the Elastic Common Schema.
+      console: ecs
+
+# SQL in traces and metrics (datasource-micrometer): the statements, never their parameters.
+jdbc:
+  includes: query
+  datasource-proxy:
+    include-parameter-values: false
+
 # Checked at startup (AccessProperties). Not used by the `migrate` profile.
 budget:
   public-base-url: ${PUBLIC_BASE_URL}
@@ -101,15 +122,48 @@ management:
   info:
     java:
       enabled: true
-  # OpenTelemetry export is switched on in Step 4.1 (local collector) and the aws/k8s profiles;
-  # until then nothing listens on the default OTLP endpoint (localhost:4318).
+  observations:
+    annotations:
+      enabled: true # @Observed on the services
+    enable:
+      # A dozen spans per request about Spring Security's filters would hide the rest.
+      spring.security: false
+  metrics:
+    distribution:
+      # Buckets, from which Prometheus computes percentiles over all instances.
+      percentiles-histogram:
+        http.server.requests: true
+        jdbc.query: true
+      minimum-expected-value:
+        http.server.requests: 5ms
+        jdbc.query: 500us
+      maximum-expected-value:
+        http.server.requests: 10s
+        jdbc.query: 5s # statement_timeout
+  tracing:
+    mdc: # as the Elastic Common Schema names them
+      trace-id-key: trace.id
+      span-id-key: span.id
+    sampling:
+      probability: ${TRACING_SAMPLING:0.1}
+    propagation:
+      # Every trace begins here. A client could otherwise choose its id, or switch its recording on or off.
+      consume: []
+    baggage:
+      enabled: false
+    export:
+      # Off unless something listens: the Compose profile "observability", and the aws and k8s profiles.
+      enabled: ${TRACING_EXPORT_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+  # Prometheus scrapes metrics; they are not pushed.
   otlp:
     metrics:
       export:
         enabled: false
-  tracing:
-    export:
-      enabled: false
 
 ---
 spring:
@@ -131,6 +185,10 @@ spring:
     properties:
       hibernate:
         generate_statistics: true
+logging:
+  structured:
+    format:
+      console: "" # for people
 
 ---
 spring:

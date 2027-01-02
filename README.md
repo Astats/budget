@@ -123,6 +123,7 @@ Desktop running.
 pnpm stack:up            # build images, start, wait until healthy (creates .env from .env.example)
 pnpm stack:smoke         # health, non-root, image size and content, §6.3 headers, API, CSRF, sign-in redirect, issuer
 pnpm stack:scan          # Trivy: fails on fixable CRITICAL vulnerabilities
+pnpm stack:up --observability   # the same, with tracing on, and Jaeger, Prometheus and Grafana
 pnpm stack:logs app      # follow one service's logs
 pnpm stack:down          # stop (keeps data); add --volumes to delete the data too
 ```
@@ -135,6 +136,12 @@ Open https://localhost:8443 and sign in.
 | Keycloak (admin console at `/admin`) | http://keycloak.localhost:8180 |
 | Dev users of realm `budget` | `alice`, `bob`: passwords in `.env` (dev-only) |
 | PostgreSQL (`budget_owner`, `budget_app`) | `127.0.0.1:5432`, database `budget` |
+| With `--observability`: dashboard "Budget app" (Grafana) | http://localhost:3000 |
+| With `--observability`: traces of service `budget` (Jaeger) | http://localhost:16686 |
+| With `--observability`: Prometheus | http://localhost:9090 |
+
+Logs are JSON, one object per line. The `X-Request-Id` header of a response leads to its lines (`request.id`), and those to
+the trace (`trace.id`).
 
 **Trust Caddy's local certificate (once per machine).** Without it the app works, but it can't be installed or start
 offline: browsers accept a service worker only over a trusted connection. Caddy signs `localhost` with its own CA, which

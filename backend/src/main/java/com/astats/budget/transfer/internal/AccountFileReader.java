@@ -12,6 +12,7 @@ import com.astats.budget.shared.InvalidValueException;
 import com.astats.budget.shared.Kind;
 import com.astats.budget.shared.UnprocessableEntityException;
 import com.astats.budget.transaction.TransactionBackup;
+import io.micrometer.observation.annotation.Observed;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.io.InputStream;
@@ -45,6 +46,7 @@ import tools.jackson.databind.json.JsonMapper;
  * has 2 bytes, but would become an object with ten fields.
  */
 @Service
+@Observed
 public class AccountFileReader {
 
     /** Deleted ones too, of which there can be any number. Each is looked up when it is restored. */

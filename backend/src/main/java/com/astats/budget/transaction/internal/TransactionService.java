@@ -13,6 +13,7 @@ import com.astats.budget.shared.PreconditionFailedException;
 import com.astats.budget.shared.UnprocessableEntityException;
 import com.astats.budget.shared.idempotency.IdempotencyKeys;
 import com.astats.budget.transaction.TransactionSelection;
+import io.micrometer.observation.annotation.Observed;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** The signed-in user's transactions (BUILD_PLAN §4.2). One of another user is "not found". */
 @Service
+@Observed
 public class TransactionService {
 
     /**

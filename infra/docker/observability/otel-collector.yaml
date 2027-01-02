@@ -1,0 +1,26 @@
+# OpenTelemetry Collector: takes the app's traces and passes them on. The app knows only this address, so
+# another backend (X-Ray in Phase 6) is a change here, not in the app. Metrics don't pass through: Prometheus
+# scrapes them from the app.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+
+exporters:
+  otlp_grpc:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true # the Compose network of one machine
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_grpc]

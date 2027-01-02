@@ -10,7 +10,7 @@ import zlib from 'node:zlib';
 
 import { capture, ROOT, run } from './run.mjs';
 
-const PROJECT = 'budget'; // `name:` in compose.yaml
+const PROJECT = process.env.COMPOSE_PROJECT_NAME ?? 'budget'; // `name:` in compose.yaml
 const ISSUER = 'http://keycloak.localhost:8180/realms/budget';
 const COMPOSE = [
   'compose',
@@ -43,6 +43,12 @@ check(
   'migrate completed',
   /Exited \(0\)/.test(byService.migrate?.Status ?? ''),
   byService.migrate?.Status,
+);
+const logged = capture('docker', ['logs', '--tail', '20', byService.app.Name]).trim().split('\n');
+check(
+  'app logs JSON (ECS)',
+  logged.every((line) => line.startsWith('{"@timestamp"')),
+  logged.find((line) => !line.startsWith('{"@timestamp"')),
 );
 for (const service of ['app', 'web', 'keycloak']) {
   const user = capture('docker', [

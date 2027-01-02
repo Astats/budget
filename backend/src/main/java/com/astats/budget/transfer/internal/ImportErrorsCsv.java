@@ -1,5 +1,6 @@
 package com.astats.budget.transfer.internal;
 
+import io.micrometer.observation.annotation.Observed;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 /** The errors of an import as a CSV file. It has none of the wrong values, only where they are. */
 @Service
+@Observed
 public class ImportErrorsCsv {
 
     private static final List<String> COLUMNS = List.of("row", "column", "error");

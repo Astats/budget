@@ -6,6 +6,7 @@ import com.astats.budget.shared.DateRange;
 import com.astats.budget.shared.Kind;
 import com.astats.budget.shared.MoneyTotal;
 import com.astats.budget.shared.UnprocessableEntityException;
+import io.micrometer.observation.annotation.Observed;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * have to load every row.
  */
 @Service
+@Observed
 @Transactional(readOnly = true)
 public class ReportService {
 

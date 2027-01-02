@@ -15,6 +15,7 @@ jacoco = "0.8.16"
 jqwik = "1.10.2"
 bucket4j = "8.23.0"
 commons-csv = "1.14.1"
+datasource-micrometer = "2.3.1"
 testcontainers-keycloak = "4.4.1"
 # The version testcontainers-keycloak declares.
 keycloak-admin-client = "26.0.13"
@@ -48,6 +49,7 @@ micrometer-registry-prometheus = { module = "io.micrometer:micrometer-registry-p
 spring-modulith-starter-core = { module = "org.springframework.modulith:spring-modulith-starter-core" }
 bucket4j-core = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "bucket4j" }
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
+datasource-micrometer-spring-boot = { module = "net.ttddyy.observation:datasource-micrometer-spring-boot", version.ref = "datasource-micrometer" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 
 # Tests
@@ -60,6 +62,8 @@ spring-boot-starter-actuator-test = { module = "org.springframework.boot:spring-
 spring-boot-starter-security-test = { module = "org.springframework.boot:spring-boot-starter-security-test" }
 spring-boot-starter-data-jpa-test = { module = "org.springframework.boot:spring-boot-starter-data-jpa-test" }
 spring-boot-micrometer-metrics-test = { module = "org.springframework.boot:spring-boot-micrometer-metrics-test" }
+opentelemetry-sdk-testing = { module = "io.opentelemetry:opentelemetry-sdk-testing" }
+spring-boot-micrometer-tracing-test = { module = "org.springframework.boot:spring-boot-micrometer-tracing-test" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 openapi-request-validator-core = { module = "com.atlassian.oai:openapi-request-validator-core", version = "3.0.0" }
