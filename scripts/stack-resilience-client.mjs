@@ -1,12 +1,10 @@
 // The requests of the resilience test. Runs INSIDE the Compose network, started by stack-resilience.mjs, which
 // sends a command per line and gets a line of JSON for each. See stack-smoke-http.mjs for the reasons.
-import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import readline from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const CA = readFileSync('/caddy/caddy/pki/authorities/local/root.crt');
 const APP = 'https://localhost:8443';
 const SEARCHES = 20; // twice the size of the connection pool, so some wait for a connection
 const EXPORTS = 2; // answered by another thread, and begun before the rows are read
@@ -17,7 +15,7 @@ function request(url, { method = 'GET', headers = {}, body, onHeaders } = {}) {
   const { protocol, origin } = new URL(url);
   const options = { method, headers, timeout: 40_000 };
   if (origin === APP) {
-    Object.assign(options, { ca: CA, servername: 'localhost', host: 'web', port: 8443 });
+    Object.assign(options, { servername: 'localhost', host: 'web', port: 8443 });
     const { pathname, search } = new URL(url);
     options.path = pathname + search;
     options.headers = { Host: 'localhost:8443', ...headers };

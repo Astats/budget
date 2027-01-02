@@ -49,6 +49,8 @@ const client = spawn(
     ...['--read-only', '--cap-drop', 'ALL', '--user', '65532:65532'],
     ...['--env', 'ALICE_PASSWORD'], // the value from our environment, so it is in no command line
     ...['-v', `${PROJECT}_caddy_data:/caddy:ro`],
+    // Node trusts Caddy's local CA, so the client checks the certificate like a browser does.
+    ...['--env', 'NODE_EXTRA_CA_CERTS=/caddy/caddy/pki/authorities/local/root.crt'],
     ...['-v', `${path.join(ROOT, 'scripts', 'stack-resilience-client.mjs')}:/client.mjs:ro`],
     ...[NODE_IMAGE, 'node', '/client.mjs'],
   ],
